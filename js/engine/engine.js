@@ -1,48 +1,28 @@
 // Команди двигуна: load / build / export / abort. Працює у фоновому потоці або в основному.
-import { buildCity } from '../core/build.js';
-import { prepareOSM } from '../core/osm.js';
-import { toRbxmx } from '../core/rbxmx.js';
-import { hashStr, IDB } from './cache.js';
-import { NET, overpassFetch } from './overpass.js';
-import { packWorld } from './pack.js';
+import { buildCity } from '../core/build.js?v=1.4';
+import { prepareOSM } from '../core/osm.js?v=1.4';
+import { toRbxmx } from '../core/rbxmx.js?v=1.4';
+import { hashStr, IDB } from './cache.js?v=1.4';
+import { fetchOSM, OSM_V } from './overpass.js?v=1.4';
+import { packWorld } from './pack.js?v=1.4';
 
 export const ENGINE = { data: null, dkey: null, built: new Map(), pruned: false, abort: null };
 export async function engineHandle(m, progress = () => { }) {
   if (m.cmd === 'ping') return { msg: { pong: true } };
   if (m.cmd === 'abort') { if (ENGINE.abort) ENGINE.abort.abort(); return { msg: { ok: true } }; }
-  if (m.cmd === 'load') {   // дані OSM частинами: кожна — з кешу або з Overpass, потім усе разом → підготовка
-    const maxAge = 14 * 864e5, n = m.queries.length, seen = new Set(), elements = [], keys = [];
-    if (!ENGINE.pruned) { ENGINE.pruned = true; IDB.prune('osm', maxAge); }
-    let mb = 0, oldest = Date.now(), fresh = 0, signal = null;
+  if (m.cmd === 'load') {   // дані OSM: з кешу або з Overpass → підготовка
+    if (!ENGINE.pruned) { ENGINE.pruned = true; IDB.prune('osm', v => v.v === OSM_V && Date.now() - v.time < 14 * 864e5); }
+    let signal = null;
     if (!m.cacheOnly) { ENGINE.abort = new AbortController(); signal = ENGINE.abort.signal; }
-    for (let i = 0; i < n; i++) {
-      const q = m.queries[i], qk = hashStr(q);
-      let hit = m.force ? null : await IDB.get('osm', qk), json;
-      if (hit && !(Date.now() - hit.time < maxAge && typeof hit.text === 'string')) hit = null;
-      if (hit) json = JSON.parse(hit.text);
-      else {
-        if (m.cacheOnly) return { msg: { miss: true } };
-        const r = await overpassFetch(q, m.servers, signal, p => progress(Object.assign({ part: i + 1, of: n }, p)), Object.assign({}, NET, m.net));
-        json = r.json;
-        hit = { time: Date.now(), text: r.text };
-        fresh++;
-        IDB.put('osm', qk, hit);   // частина збережена: якщо далі щось зірветься, вдруге її не качаємо
-      }
-      for (const el of json.elements || []) {   // об'єкти на межі частин приходять двічі
-        const k = el.type + el.id;
-        if (!seen.has(k)) { seen.add(k); elements.push(el); }
-      }
-      mb += hit.text.length / 1048576;
-      oldest = Math.min(oldest, hit.time);
-      keys.push(qk + '.' + hit.time);
-    }
+    const r = await fetchOSM(m.boxes, { signal, progress, force: m.force, cacheOnly: m.cacheOnly });
+    if (r.miss) return { msg: { miss: true } };
     progress({ phase: 'prepare' });
-    ENGINE.data = prepareOSM({ elements }, m.boxes);
-    ENGINE.dkey = hashStr(keys.join(','));
+    ENGINE.data = prepareOSM({ elements: r.elements }, m.boxes);
+    ENGINE.dkey = hashStr(r.keys.join(','));
     ENGINE.built.clear();
     const D = ENGINE.data;
-    return { msg: { dkey: ENGINE.dkey, time: oldest, cached: !fresh, fresh, parts: n, mb,
-                    counts: { elements: elements.length, buildings: D.B.length, roads: D.roads.length, rails: D.rails.length } } };
+    return { msg: { dkey: ENGINE.dkey, time: r.oldest, cached: !r.fresh, fresh: r.fresh, parts: r.total, mb: r.mb,
+                    counts: { elements: r.elements.length, buildings: D.B.length, roads: D.roads.length, rails: D.rails.length } } };
   }
   if (m.cmd === 'build' || m.cmd === 'export') {
     if (!ENGINE.data || ENGINE.dkey !== m.dkey) return { msg: { nodata: true } };

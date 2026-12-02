@@ -1,8 +1,8 @@
 // Скасування й повтор (Ctrl+Z / Ctrl+Y).
-import { $ } from './dom.js';
-import { project } from './project.js';
-import { afterChange } from './settings.js';
-import { redrawAll, resetSel } from './zones.js';
+import { $ } from './dom.js?v=1.4';
+import { project } from './project.js?v=1.4';
+import { afterChange } from './settings.js?v=1.4';
+import { redrawAll, resetSel } from './zones.js?v=1.4';
 
 export let hist = [], hpos = -1;
 export const snap = () => JSON.stringify({ zones: project.zones, pins: project.pins });

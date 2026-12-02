@@ -1,7 +1,7 @@
 // Розгортні розділи лівої панелі й панель результату.
-import { $ } from './dom.js';
-import { map } from './map.js';
-import { cv, paint, resizeCanvas } from './plan.js';
+import { $ } from './dom.js?v=1.4';
+import { map } from './map.js?v=1.4';
+import { cv, paint, resizeCanvas } from './plan.js?v=1.4';
 
 export const ui = (() => { try { return JSON.parse(localStorage.getItem('fwb_ui') || '{}'); } catch (e) { return {}; } })();
 export const saveUi = () => { try { localStorage.setItem('fwb_ui', JSON.stringify(ui)); } catch (e) { } };

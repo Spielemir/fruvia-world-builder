@@ -111,11 +111,15 @@ dl.dl dd { margin: 0; font: 12px var(--mono); text-align: right; }
 #tip { padding: 7px 10px; font-size: 12px; pointer-events: none; display: none; max-width: 300px; }
 #tip span { color: var(--muted); }
 #loader { left: 50%; top: 50%; transform: translate(-50%, -50%); display: none; align-items: center; gap: 12px; padding: 14px 16px; }
-#loader b { display: block; font-weight: 600; }
-#loader span { color: var(--muted); font: 11.5px var(--mono); }
-#loader .lt { min-width: 280px; }
-#loader button { height: 28px; padding: 0 10px; font-size: 12px; }
-.spin { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--border-2); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+#loader b { display: flex; justify-content: space-between; font-weight: 600; }
+#loader b i { font: 11.5px var(--mono); font-style: normal; color: var(--muted); }
+#loader span { display: block; margin-top: 2px; color: var(--muted); font: 11.5px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#loader .lt { width: 340px; }
+#loader button { flex: none; height: 28px; padding: 0 10px; font-size: 12px; }
+.lbar { height: 3px; margin-top: 9px; border-radius: 2px; background: var(--border-2); overflow: hidden; }
+.lbar i { display: block; width: 30%; height: 100%; border-radius: 2px; background: var(--accent); animation: lbar 1.4s ease-in-out infinite; }
+@keyframes lbar { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
+.spin { flex: none; box-sizing: border-box; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--border-2); border-top-color: var(--accent); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .spin.sm { width: 10px; height: 10px; border-width: 1.5px; }
 #busy { display: none; align-items: center; gap: 6px; color: var(--accent); border-color: rgba(79, 140, 255, .35); }

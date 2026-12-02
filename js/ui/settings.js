@@ -1,12 +1,12 @@
 // Налаштування генерації, пресети, інформація про масштаб.
-import { CATS, STUDS_PER_M } from '../core/config.js';
-import { autoScale, makeLayout, zonesToMetres } from '../core/layout.js';
-import { scheduleCompile } from './data.js';
-import { $, LAYERS } from './dom.js';
-import { record } from './history.js';
-import { openSec } from './panels.js';
-import { project, save } from './project.js';
-import { renderLists } from './zones.js';
+import { CATS, STUDS_PER_M } from '../core/config.js?v=1.4';
+import { autoScale, makeLayout, zonesToMetres } from '../core/layout.js?v=1.4';
+import { scheduleCompile } from './data.js?v=1.4';
+import { $, LAYERS } from './dom.js?v=1.4';
+import { record } from './history.js?v=1.4';
+import { openSec } from './panels.js?v=1.4';
+import { project, save } from './project.js?v=1.4';
+import { renderLists } from './zones.js?v=1.4';
 
 $('legend').innerHTML = Object.entries(CATS).map(([k, c]) =>
   `<tr><td><span class="sw" style="background:rgb(${c.rgb})"></span>${c.name}</td><td class="n" id="n_${k}">–</td>` +
@@ -14,22 +14,23 @@ $('legend').innerHTML = Object.entries(CATS).map(([k, c]) =>
 
 export const RAIL_CHECKS = ['r_light', 'r_tram', 'r_disused', 'r_smooth', 'r_rails', 'r_platforms', 'r_stations', 'r_crossings'];
 export function readOpts() {
-  const v = id => $(id).value, chk = id => $(id).checked;
-  const num = (id, d, min) => { const x = parseFloat($(id).value); return Math.max(min, isFinite(x) ? x : d); };
+  // відсутнє поле (наприклад, стара сторінка з кешу браузера) дає значення за замовчуванням, а не помилку
+  const v = id => $(id) ? $(id).value : undefined, chk = id => $(id) ? $(id).checked : true;
+  const num = (id, d, min) => { const x = parseFloat(v(id)); return Math.max(min, isFinite(x) ? x : d); };
   const layers = {}, cats = {}, rail = { service: v('r_service'), bedW: num('r_bedW', 10, 6), gauge: num('r_gauge', 5, 2) };
   for (const k of LAYERS) layers[k] = chk('L_' + k);
   for (const c in CATS) cats[c] = chk('c_' + c);
   for (const id of RAIL_CHECKS) rail[id.slice(2)] = chk(id);
   rail.gauge = Math.min(rail.gauge, rail.bedW - 1);
   return {
-    preset: v('preset'), scale: v('scale') === 'auto' ? 'auto' : +v('scale'), maxSize: num('maxSize', 6000, 1000), gap: num('gap', 150, 20),
+    preset: v('preset'), scale: v('scale') === 'auto' ? 'auto' : +v('scale'), maxSize: num('maxSize', 6000, 1000), seam: num('seam', 0, 0),
     layers, cats, rail, sidewalks: v('sidewalks'), paths: v('paths'), service: v('service'), garages: v('garages'), ground: v('ground'),
     floorH: num('floorH', 12, 8), laneW: num('laneW', 10, 6), sideW: num('sideW', 6, 2), minSide: num('minSide', 14, 8),
   };
 }
 export function applyOpts(o) {
   const set = (id, val) => { if (val !== undefined && $(id)) $(id).value = val; };
-  set('preset', o.preset || 'custom'); set('scale', String(o.scale)); set('maxSize', o.maxSize); set('gap', o.gap);
+  set('preset', o.preset || 'custom'); set('scale', String(o.scale)); set('maxSize', o.maxSize); set('seam', o.seam);
   for (const k of ['sidewalks', 'paths', 'service', 'garages', 'ground', 'floorH', 'laneW', 'sideW', 'minSide']) set(k, o[k]);
   if (o.layers) for (const k of LAYERS) if (k in o.layers) $('L_' + k).checked = o.layers[k];
   for (const c in CATS) $('c_' + c).checked = !(o.cats && o.cats[c] === false);
@@ -57,15 +58,20 @@ $('preset').onchange = () => {
   settingsChanged();
 };
 
+const scaleCache = {};
 export function updateScaleInfo() {
   const o = readOpts();
   $('maxSizeRow').style.display = o.scale === 'auto' ? '' : 'none';
   if (!project.zones.length) { $('scaleInfo').textContent = 'Додайте зону, щоб розрахувати габарити мапи.'; $('scaleBadge').textContent = '—'; return; }
-  const all = project.zones.flatMap(z => z.pts);
-  const lat0 = all.reduce((t, p) => t + p[0], 0) / all.length, lon0 = all.reduce((t, p) => t + p[1], 0) / all.length;
-  const zones = zonesToMetres(project, lat0, lon0);
-  const N = o.scale === 'auto' ? autoScale(zones, o) : o.scale;
-  const lay = makeLayout(zones, STUDS_PER_M / N, o.gap);
+  const key = JSON.stringify([project.zones.map(z => z.pts), o.scale, o.maxSize, o.seam]);
+  if (key !== scaleCache.key) {   // компонування рахуємо лише тоді, коли змінились зони чи параметри масштабу
+    const all = project.zones.flatMap(z => z.pts);
+    const lat0 = all.reduce((t, p) => t + p[0], 0) / all.length, lon0 = all.reduce((t, p) => t + p[1], 0) / all.length;
+    const zones = zonesToMetres(project, lat0, lon0);
+    const N = o.scale === 'auto' ? autoScale(zones, o) : o.scale;
+    Object.assign(scaleCache, { key, N, lay: makeLayout(zones, STUDS_PER_M / N, o.seam) });
+  }
+  const { N, lay } = scaleCache;
   const secs = Math.max(lay.sizeX, lay.sizeZ) / (16.67 * STUDS_PER_M);
   $('scaleBadge').textContent = '1:' + N;
   $('scaleInfo').innerHTML = `1 км = ${Math.round(1000 * STUDS_PER_M / N)} studs · габарит <code>${Math.round(lay.sizeX)}×${Math.round(lay.sizeZ)}</code> · ` +

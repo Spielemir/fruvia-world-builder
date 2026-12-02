@@ -1,9 +1,9 @@
 // Вкладки Карта / План / 3D.
-import { $ } from './dom.js';
-import { map } from './map.js';
-import { cv, paint, resizeCanvas } from './plan.js';
-import { showHint } from './tools.js';
-import { cur3d, fly, render3D } from './viewer3d.js';
+import { $ } from './dom.js?v=1.4';
+import { map } from './map.js?v=1.4';
+import { cv, paint, resizeCanvas } from './plan.js?v=1.4';
+import { showHint } from './tools.js?v=1.4';
+import { cur3d, fly, render3D } from './viewer3d.js?v=1.4';
 
 export function showTab(t) {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));

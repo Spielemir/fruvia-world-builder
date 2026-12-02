@@ -8,10 +8,10 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Crect width=%2224%22 height=%2224%22 rx=%225%22 fill=%22%234f8cff%22/%3E%3Cpath d=%22M12 4.5 5.5 8.2v7.6L12 19.5l6.5-3.7V8.2z%22 fill=%22none%22 stroke=%22white%22 stroke-width=%221.6%22/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<link rel="stylesheet" href="css/base.css">
-<link rel="stylesheet" href="css/layout.css">
-<link rel="stylesheet" href="css/viewer.css">
-<link rel="stylesheet" href="css/hub.css">
+<link rel="stylesheet" href="css/base.css?v=1.4">
+<link rel="stylesheet" href="css/layout.css?v=1.4">
+<link rel="stylesheet" href="css/viewer.css?v=1.4">
+<link rel="stylesheet" href="css/hub.css?v=1.4">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -49,7 +49,7 @@
 <div id="home">
   <div class="hub-top">
     <div class="mark"><svg class="ic"><use href="#i-logo"/></svg></div>
-    <b>Fruvia World Builder</b><span class="ver">v1.0</span>
+    <b>Fruvia World Builder</b><span class="ver">v1.4</span>
     <span class="sp"></span>
     <button id="hOpen"><svg class="ic sm"><use href="#i-folder"/></svg>Відкрити .json</button>
   </div>
@@ -149,7 +149,7 @@
               </select>
             </div>
             <div class="field" id="maxSizeRow"><span>Макс. габарит</span><label class="num"><input id="maxSize" type="number" value="6000" min="1000" step="500"><i>studs</i></label></div>
-            <div class="field"><span>Проміжок між зонами</span><label class="num"><input id="gap" type="number" value="150" min="20" step="10"><i>studs</i></label></div>
+            <div class="field" title="0 — зони стоять впритул, дороги на стиках з'єднуються"><span>Шов між зонами</span><label class="num"><input id="seam" type="number" value="0" min="0" step="5"><i>studs</i></label></div>
             <p class="note" id="scaleInfo"></p>
           </div>
         </div>
@@ -234,7 +234,7 @@
         </div>
         <div id="hint" class="floating"></div>
         <div id="tip" class="floating"></div>
-        <div id="loader" class="floating"><div class="spin"></div><div class="lt"><b>Завантаження даних OSM</b><span id="loaderText">Overpass API</span></div><button id="btnCancelLoad">Скасувати</button></div>
+        <div id="loader" class="floating"><div class="spin"></div><div class="lt"><b>Завантаження даних OSM<i id="loaderTime">0:00</i></b><span id="loaderText">Перевірка кешу</span><div class="lbar"><i></i></div></div><button id="btnCancelLoad">Скасувати</button></div>
       </div>
     </section>
 
@@ -263,6 +263,6 @@
   </div>
 </div>
 <script>if (location.protocol === 'file:') document.getElementById('needServer').hidden = false;</script>
-<script type="module" src="js/app.js"></script>
+<script type="module" src="js/app.js?v=1.4"></script>
 </body>
 </html>

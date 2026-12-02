@@ -23,10 +23,10 @@ export const IDB = {   // кеш у браузері: osm — відповіді
   },
   async put(st, k, v) { try { const db = await this.open(); db.transaction(st, 'readwrite').objectStore(st).put(v, k); } catch (e) { } },
   async del(st, k) { try { const db = await this.open(); db.transaction(st, 'readwrite').objectStore(st).delete(k); } catch (e) { } },
-  async prune(st, maxAge) {   // прибирає старі записи
+  async prune(st, keep) {   // прибирає записи, які вже не потрібні (keep(value) → false)
     try {
       const db = await this.open(), cur = db.transaction(st, 'readwrite').objectStore(st).openCursor();
-      cur.onsuccess = () => { const c = cur.result; if (!c) return; if (!c.value || Date.now() - c.value.time > maxAge) c.delete(); c.continue(); };
+      cur.onsuccess = () => { const c = cur.result; if (!c) return; if (!c.value || !keep(c.value)) c.delete(); c.continue(); };
     } catch (e) { }
   },
 };

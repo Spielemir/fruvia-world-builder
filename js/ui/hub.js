@@ -1,9 +1,9 @@
 // Стартовий екран зі списком проєктів, файли .json.
-import { IDB } from '../engine/cache.js';
-import { $, escH, fmtDate, icon, status, uid } from './dom.js';
-import { renderInspector } from './inspector.js';
-import { map } from './map.js';
-import { loadProject, newProject, project, save, setProjectOpen, store } from './project.js';
+import { IDB } from '../engine/cache.js?v=1.4';
+import { $, escH, fmtDate, icon, status, uid } from './dom.js?v=1.4';
+import { renderInspector } from './inspector.js?v=1.4';
+import { map } from './map.js?v=1.4';
+import { loadProject, newProject, project, save, setProjectOpen, store } from './project.js?v=1.4';
 
 export function showHome() {
   save();

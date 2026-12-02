@@ -1,9 +1,9 @@
 // Панель результату й експорт .rbxmx.
-import { CATS, COVER, RAIL_STYLE } from '../core/config.js';
-import { build, compiling, covered, dataInfo, engine, loadData, loading, projState, setBusy, world, worldKey } from './data.js';
-import { $, escH, fmtDate, icon, status } from './dom.js';
-import { fileBase, modelName } from './hub.js';
-import { readOpts } from './settings.js';
+import { CATS, COVER, RAIL_STYLE } from '../core/config.js?v=1.4';
+import { build, compiling, covered, dataInfo, engine, loadData, loading, projState, setBusy, world, worldKey } from './data.js?v=1.4';
+import { $, escH, fmtDate, icon, status } from './dom.js?v=1.4';
+import { fileBase, modelName } from './hub.js?v=1.4';
+import { readOpts } from './settings.js?v=1.4';
 
 export let exporting = false;
 
@@ -23,6 +23,7 @@ export function renderInspector() {
   html += '<div class="subh">Деталі</div><dl class="dl">' +
     row('Зони / кластери', `${st.zones} / ${st.clusters}`) + row('Станції', st.stations) + row('Платформи', st.platforms) +
     row('Переїзди', st.crossings) + row('Мости', st.bridges) +
+    (st.zones > 1 ? row('Зшито на стиках зон', `${st.joins || 0} доріг · ${st.railJoins || 0} колій`) : '') +
     (w.ground === 'terrain' ? row('Блоки Terrain', st.blocks) : '') +
     row(`Малі будівлі (< ${st.minArea} м²)`, st.genDrop) + row('Не вмістились', st.colDrop) + (st.off ? row('Вимкнені типи', st.off) : '') +
     row('Компіляція', `${(w.wall / 1000).toFixed(2)} с`) + '</dl>';
@@ -46,7 +47,7 @@ export function renderInspector() {
       `<div class="cmdrow"><input id="cmd" readonly value="require(workspace[&quot;${escH(mn)}&quot;].TerrainBuilder)()"><button class="icon" id="btnCopy" title="Копіювати">${icon('copy', 'sm')}</button></div>`
       : '<li>Земля вже складається з Part-ів, команда не потрібна.</li></ol>');
   const dnote = dataInfo
-    ? `${dataInfo.cached ? 'З кешу браузера' : 'Завантажено з Overpass'} ${fmtDate(dataInfo.time)} · ${dataInfo.mb.toFixed(1)} МБ · ${dataInfo.parts} част.`
+    ? `${dataInfo.cached ? 'З кешу браузера' : 'Завантажено з Overpass'} ${fmtDate(dataInfo.time)} · ${dataInfo.mb.toFixed(1)} МБ`
     : `Мапу відкрито зі збереження (${fmtDate(w.time)}). Дані підтягнуться з кешу, щойно щось зміните.`;
   html += '<div class="subh">Дані OpenStreetMap</div>' +
     `<p class="note" style="margin:0 0 8px">${dnote}</p>` +

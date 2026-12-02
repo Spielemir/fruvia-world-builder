@@ -1,14 +1,14 @@
 // Поточний проєкт: збереження в браузері, відкриття.
-import { IDB } from '../engine/cache.js';
-import { applyWorld, resetWorld, world } from './data.js';
-import { $, fmtTime, status, uid } from './dom.js';
-import { resetHistory } from './history.js';
-import { hideHome } from './hub.js';
-import { renderInspector } from './inspector.js';
-import { map } from './map.js';
-import { applyOpts, readOpts, updateScaleInfo } from './settings.js';
-import { showTab } from './tabs.js';
-import { redrawAll, resetSel } from './zones.js';
+import { IDB } from '../engine/cache.js?v=1.4';
+import { applyWorld, resetWorld, world } from './data.js?v=1.4';
+import { $, fmtTime, status, uid } from './dom.js?v=1.4';
+import { resetHistory } from './history.js?v=1.4';
+import { hideHome } from './hub.js?v=1.4';
+import { renderInspector } from './inspector.js?v=1.4';
+import { map } from './map.js?v=1.4';
+import { applyOpts, readOpts, updateScaleInfo } from './settings.js?v=1.4';
+import { showTab } from './tabs.js?v=1.4';
+import { redrawAll, resetSel } from './zones.js?v=1.4';
 
 export const newProject = name => ({ version: 5, id: uid(), name: name || 'Новий проєкт', zones: [], pins: [], opts: null, view: null,
                               created: Date.now(), updated: Date.now() });

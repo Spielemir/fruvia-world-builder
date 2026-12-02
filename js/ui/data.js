@@ -1,18 +1,16 @@
-// Дані OSM частинами, компіляція світу у фоні, кеш скомпільованих мап.
-import { CATS } from '../core/config.js';
-import { inPoly, segT } from '../core/geometry.js';
-import { unionBox } from '../core/osm.js';
-import { hashStr, IDB } from '../engine/cache.js';
-import { engineHandle } from '../engine/engine.js';
-import { $, escH, fmtDate, status } from './dom.js';
-import { record } from './history.js';
-import { exporting, renderInspector } from './inspector.js';
-import { makeThumb, paint, requestFit } from './plan.js';
-import { project, save } from './project.js';
-import { readOpts } from './settings.js';
-import { showTab } from './tabs.js';
-import { cur3d, render3D } from './viewer3d.js';
-import { ensurePinZone } from './zones.js';
+// Дані OSM, компіляція світу у фоні, кеш скомпільованих мап.
+import { CATS } from '../core/config.js?v=1.4';
+import { hashStr, IDB } from '../engine/cache.js?v=1.4';
+import { engineHandle } from '../engine/engine.js?v=1.4';
+import { $, escH, fmtDate, status } from './dom.js?v=1.4';
+import { record } from './history.js?v=1.4';
+import { exporting, renderInspector } from './inspector.js?v=1.4';
+import { makeThumb, paint, requestFit } from './plan.js?v=1.4';
+import { project, save } from './project.js?v=1.4';
+import { readOpts } from './settings.js?v=1.4';
+import { showTab } from './tabs.js?v=1.4';
+import { cur3d, render3D } from './viewer3d.js?v=1.4';
+import { ensurePinZone } from './zones.js?v=1.4';
 
 export let world = null, lastN = null, timer = null, thumbTimer = null;   // world — скомпільована мапа, яку показуємо
 export function resetWorld() {   // інший проєкт: стару мапу не показуємо
@@ -24,10 +22,6 @@ export function resetWorld() {   // інший проєкт: стару мапу
 }
 
 // ---------- дані OSM і компіляція світу (у фоновому потоці) ----------
-// публічні сервери Overpass (overpass.kumi.systems тепер працює як overpass.private.coffee)
-export const OVERPASS = ['https://overpass.private.coffee/api/interpreter', 'https://overpass-api.de/api/interpreter',
-                                         'https://maps.vk.com/osm/tools/overpass/api/interpreter'];
-
 // фоновий потік (engine/worker.js): інтерфейс не зависає, поки світ збирається;
 // якщо браузер не дає створити Worker — усе виконується тут, як раніше
 export const engine = (() => {
@@ -42,7 +36,7 @@ export const engine = (() => {
     for (const [id, x] of waits) { waits.delete(id); runLocal(x.m, x.onProgress).then(x.res); }
   };
   try {
-    w = new Worker(new URL('../engine/worker.js', import.meta.url), { type: 'module' });
+    w = new Worker(new URL('../engine/worker.js?v=1.4', import.meta.url), { type: 'module' });
     w.onmessage = e => {
       ok = true;
       const x = waits.get(e.data.id);
@@ -79,70 +73,17 @@ export function zoneBoxes() {
     return { s: Math.min(...lats) - dl, n: Math.max(...lats) + dl, w: Math.min(...lngs) - dg, e: Math.max(...lngs) + dg };
   });
 }
-// Великі зони (> 4 км²) качаємо частинами по сітці (0.02–0.03°): кожна частина — окремий невеликий запит і окремий запис у кеші.
-// Частини, що не зачіпають жодної зони, пропускаємо; при зсуві зони докачуються лише нові частини.
-export function tileQuery(b, timeout) {
-  const bb = `${b.s.toFixed(6)},${b.w.toFixed(6)},${b.n.toFixed(6)},${b.e.toFixed(6)}`;
-  return `[out:json][timeout:${timeout}];(` +
-    `way["highway"](${bb});way["building"](${bb});relation["building"](${bb});` +
-    `node["amenity"](${bb});node["shop"](${bb});node["office"](${bb});` +
-    `node["railway"~"^(station|halt|tram_stop|level_crossing|crossing)$"](${bb});node["public_transport"="station"](${bb});` +
-    `way["amenity"](${bb});way["landuse"](${bb});way["leisure"](${bb});way["natural"](${bb});way["place"="square"](${bb});` +
-    `way["railway"](${bb});way["public_transport"="platform"](${bb});way["waterway"](${bb});` +
-    `relation["type"="multipolygon"]["landuse"](${bb});relation["type"="multipolygon"]["leisure"](${bb});` +
-    `relation["type"="multipolygon"]["natural"](${bb});relation["type"="multipolygon"]["amenity"](${bb});` +
-    ');out geom qt;';
-}
-export function tileHitsZone(t, z) {   // чи зачіпає клітинка сітки зону (із запасом ~60 м)
-  const dl = 60 / 110574, dg = 60 / (111320 * Math.cos(t.s * Math.PI / 180));
-  const s = t.s - dl, n = t.n + dl, w = t.w - dg, e = t.e + dg;
-  const ring = z.pts.map(([la, lo]) => [lo, la]);
-  if (ring.some(([lo, la]) => la >= s && la <= n && lo >= w && lo <= e)) return true;
-  const C = [[w, s], [e, s], [e, n], [w, n]];
-  if (C.some(([lo, la]) => inPoly(lo, la, ring))) return true;
-  for (let k = 0; k < ring.length; k++)
-    for (let c = 0; c < 4; c++) {
-      const tt = segT(ring[k], ring[(k + 1) % ring.length], C[c], C[(c + 1) % 4]);
-      if (tt >= 0 && tt <= 1) return true;
-    }
-  return false;
-}
-export function loadPlan() {   // список запитів до Overpass для поточних зон
-  const boxes = zoneBoxes();
-  if (!boxes.length) return [];
-  const lat0 = (boxes[0].s + boxes[0].n) / 2, kx = 111.32 * Math.cos(lat0 * Math.PI / 180);
-  const area = boxes.reduce((t, b) => t + (b.n - b.s) * 110.574 * (b.e - b.w) * kx, 0);
-  const dLat = area <= 40 ? 0.02 : 0.03;
-  const dLon = dLat * Math.max(1, Math.round(10 / Math.cos(lat0 * Math.PI / 180)) / 10);   // клітинка приблизно квадратна
-  const tiles = new Map();
-  if (area <= 4) boxes.forEach((b, k) => tiles.set('z' + k, b));   // невеликі зони — один запит на зону
-  else project.zones.forEach((z, k) => {
-    const b = boxes[k];
-    for (let i = Math.floor(b.s / dLat); i * dLat < b.n; i++)
-      for (let j = Math.floor(b.w / dLon); j * dLon < b.e; j++) {
-        const key = i + ':' + j, t = { s: i * dLat, n: (i + 1) * dLat, w: j * dLon, e: (j + 1) * dLon };
-        if (!tiles.has(key) && tileHitsZone(t, z)) tiles.set(key, t);
-      }
-  });
-  const qs = [...tiles.values()].map(t => tileQuery(t, 90));
-  if (boxes.length > 1) {   // між зонами: траси, магістральні колії й річки (вони з'єднують зони)
-    const u = unionBox(boxes), bb = `${u.s.toFixed(6)},${u.w.toFixed(6)},${u.n.toFixed(6)},${u.e.toFixed(6)}`;
-    qs.push(`[out:json][timeout:180];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified)(_link)?$"](${bb});` +
-      `way["railway"~"^(rail|light_rail|narrow_gauge)$"](${bb});way["waterway"~"^(river|canal)$"](${bb}););out geom qt;`);
-  }
-  return qs;
-}
-export function covered() {   // чи вже завантажені всі потрібні частини
+export function covered() {   // чи вже завантажені дані для всіх зон
   if (!dataInfo || !project.zones.length) return false;
-  return loadPlan().every(q => dataInfo.qset.has(q));
+  return zoneBoxes().every(b => dataInfo.boxes.some(d => b.s >= d.s - 1e-9 && b.n <= d.n + 1e-9 && b.w >= d.w - 1e-9 && b.e <= d.e + 1e-9));
 }
 
 export async function loadData(force, cacheOnly, onProgress) {   // false — даних немає в кеші (лише для cacheOnly)
-  const boxes = zoneBoxes(), queries = loadPlan();
-  const r = await engine.call({ cmd: 'load', boxes, queries, servers: OVERPASS, force: !!force, cacheOnly: !!cacheOnly }, onProgress);
+  const boxes = zoneBoxes();
+  const r = await engine.call({ cmd: 'load', boxes, force: !!force, cacheOnly: !!cacheOnly }, onProgress);
   if (r.error) throw new Error(r.error);
   if (r.miss) return false;
-  dataInfo = { boxes, qset: new Set(queries), dkey: r.dkey, time: r.time, cached: r.cached, fresh: r.fresh, parts: r.parts, mb: r.mb, counts: r.counts };
+  dataInfo = { boxes, dkey: r.dkey, time: r.time, cached: r.cached, fresh: r.fresh, mb: r.mb, counts: r.counts };
   return true;
 }
 
@@ -231,14 +172,15 @@ export async function build(force) {
     loading = true;
     const t0 = Date.now();
     let p = { phase: 'cache' };
-    const show = () => {   // що зараз відбувається: частина, сервер, мегабайти, час
-      const sec = Math.round((Date.now() - t0) / 1000), part = p.of > 1 ? `Частина ${p.part} з ${p.of} · ` : '';
+    const show = () => {   // що зараз відбувається: сервер, мегабайти, час
+      const sec = Math.round((Date.now() - t0) / 1000), zone = p.of > 1 ? `Зона ${p.part} з ${p.of} · ` : '';
+      $('loaderTime').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
       $('loaderText').textContent =
-        p.phase === 'wait' ? `${part}${p.host} · сервер готує дані · ${sec} с` :
-        p.phase === 'download' ? `${part}${p.host} · ${p.mb.toFixed(1)} МБ · ${sec} с` :
-        p.phase === 'parse' ? `${part}обробка відповіді · ${sec} с` :
+        p.phase === 'wait' ? `${zone}${p.host} · сервер готує дані` :
+        p.phase === 'download' ? `${zone}${p.host} · ${p.mb.toFixed(1)} МБ` :
+        p.phase === 'parse' ? `${zone}обробка відповіді` :
         p.phase === 'pause' ? `Сервери перевантажені — повтор через ${p.sec} с` :
-        p.phase === 'prepare' ? `Підготовка даних · ${sec} с` : `Перевірка кешу · ${sec} с`;
+        p.phase === 'prepare' ? 'Підготовка даних' : 'Перевірка кешу';
     };
     const tick = setInterval(show, 1000);
     show();
@@ -248,13 +190,12 @@ export async function build(force) {
     $('btnBuild').disabled = true;
     try { await loadData(force, false, q => { p = q; show(); }); }
     catch (e) {
-      const saved = loadPlan().length > 1 ? ' Уже завантажені частини збережено — «Зібрати» продовжить з місця зупинки.' : '';
-      if (/скасовано/.test(e.message)) status('Завантаження скасовано.' + saved, 'warn');
-      else status(escH(e.message) + '.' + saved, 'err');
+      if (/скасовано/.test(e.message)) status('Завантаження скасовано.', 'warn');
+      else status(escH(e.message[0].toUpperCase() + e.message.slice(1)) + '.', 'err');
       return;
     }
     finally { loading = false; clearInterval(tick); $('loader').style.display = 'none'; $('btnBuild').disabled = false; }
-    status(dataInfo.fresh ? `Завантажено ${dataInfo.mb.toFixed(1)} МБ даних OSM (${dataInfo.parts} част.).` : 'Дані OSM взято з кешу браузера.');
+    status(dataInfo.fresh ? `Завантажено ${dataInfo.mb.toFixed(1)} МБ даних OSM.` : 'Дані OSM взято з кешу браузера.');
   }
   if ($('map').style.display !== 'none') showTab('prev');
   await compile();

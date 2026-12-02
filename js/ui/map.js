@@ -1,5 +1,5 @@
 // Карта Leaflet: підкладки й маркери.
-import { icon } from './dom.js';
+import { icon } from './dom.js?v=1.4';
 
 // Stadia без ключа працює лише на localhost; на сайті (GitHub Pages) — звичайна підкладка OpenStreetMap
 export const map = L.map('map', { zoomControl: false }).setView([50.45, 30.52], 12);
