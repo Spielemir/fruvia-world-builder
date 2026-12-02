@@ -1,14 +1,14 @@
 // Поточний проєкт: збереження в браузері, відкриття.
-import { IDB } from '../engine/cache.js?v=1.4';
-import { applyWorld, resetWorld, world } from './data.js?v=1.4';
-import { $, fmtTime, status, uid } from './dom.js?v=1.4';
-import { resetHistory } from './history.js?v=1.4';
-import { hideHome } from './hub.js?v=1.4';
-import { renderInspector } from './inspector.js?v=1.4';
-import { map } from './map.js?v=1.4';
-import { applyOpts, readOpts, updateScaleInfo } from './settings.js?v=1.4';
-import { showTab } from './tabs.js?v=1.4';
-import { redrawAll, resetSel } from './zones.js?v=1.4';
+import { IDB } from '../engine/cache.js?v=1.5';
+import { applyWorld, resetWorld, world } from './data.js?v=1.5';
+import { $, fmtTime, status, uid } from './dom.js?v=1.5';
+import { resetHistory } from './history.js?v=1.5';
+import { hideHome } from './hub.js?v=1.5';
+import { renderInspector } from './inspector.js?v=1.5';
+import { map } from './map.js?v=1.5';
+import { applyOpts, readOpts, updateScaleInfo } from './settings.js?v=1.5';
+import { showTab } from './tabs.js?v=1.5';
+import { redrawAll, resetSel } from './zones.js?v=1.5';
 
 export const newProject = name => ({ version: 5, id: uid(), name: name || 'Новий проєкт', zones: [], pins: [], opts: null, view: null,
                               created: Date.now(), updated: Date.now() });

@@ -1,12 +1,12 @@
 // Налаштування генерації, пресети, інформація про масштаб.
-import { CATS, STUDS_PER_M } from '../core/config.js?v=1.4';
-import { autoScale, makeLayout, zonesToMetres } from '../core/layout.js?v=1.4';
-import { scheduleCompile } from './data.js?v=1.4';
-import { $, LAYERS } from './dom.js?v=1.4';
-import { record } from './history.js?v=1.4';
-import { openSec } from './panels.js?v=1.4';
-import { project, save } from './project.js?v=1.4';
-import { renderLists } from './zones.js?v=1.4';
+import { CATS, STUDS_PER_M } from '../core/config.js?v=1.5';
+import { autoScale, makeLayout, zonesToMetres } from '../core/layout.js?v=1.5';
+import { scheduleCompile } from './data.js?v=1.5';
+import { $, LAYERS } from './dom.js?v=1.5';
+import { record } from './history.js?v=1.5';
+import { openSec } from './panels.js?v=1.5';
+import { project, save } from './project.js?v=1.5';
+import { renderLists } from './zones.js?v=1.5';
 
 $('legend').innerHTML = Object.entries(CATS).map(([k, c]) =>
   `<tr><td><span class="sw" style="background:rgb(${c.rgb})"></span>${c.name}</td><td class="n" id="n_${k}">–</td>` +

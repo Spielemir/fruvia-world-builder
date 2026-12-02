@@ -1,6 +1,6 @@
 // Фоновий потік: завантаження OSM, компіляція світу й експорт (команди — у engine.js).
 // Проміжний стан (прогрес завантаження) надсилаємо окремими повідомленнями { id, progress }.
-import { engineHandle } from './engine.js?v=1.4';
+import { engineHandle } from './engine.js?v=1.5';
 
 self.onmessage = async e => {
   const m = e.data;

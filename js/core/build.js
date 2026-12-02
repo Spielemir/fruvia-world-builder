@@ -1,9 +1,9 @@
 // Крок 3: побудова мапи в studs (земля, дороги, залізниця, будинки).
-import { CATS, CONNECTOR, COVER, COVER_ORDER, hasWalk, MAT, RAIL_STYLE, ROAD, STUDS_PER_M, UNPAVED, WATER_W } from './config.js?v=1.4';
-import { chaikin, Grid, inPoly, inRect, obb, offsetLine, overlap, polyLen, rectBox, segDist, simplify, splitByZones } from './geometry.js?v=1.4';
-import { autoRules, autoScale, makeLayout, zonesToMetres } from './layout.js?v=1.4';
-import { fillLine, fillRings, meshRects } from './raster.js?v=1.4';
-import { TERRAIN_LUA } from './rbxmx.js?v=1.4';
+import { CATS, CONNECTOR, COVER, COVER_ORDER, hasWalk, MAT, RAIL_STYLE, ROAD, STUDS_PER_M, UNPAVED, WATER_W } from './config.js?v=1.5';
+import { bounds, chaikin, Grid, inPoly, inRect, obb, offsetLine, overlap, polyLen, rectBox, segDist, simplify, splitByZones } from './geometry.js?v=1.5';
+import { autoRules, autoScale, makeLayout, zonesToMetres } from './layout.js?v=1.5';
+import { fillLine, fillRings, meshRects } from './raster.js?v=1.5';
+import { TERRAIN_LUA } from './rbxmx.js?v=1.5';
 
 export function roadSpec(t, kind, defL, o) {   // ширина, тротуар, покриття дороги
   let lanes = parseInt(t.lanes);
@@ -55,6 +55,9 @@ export function buildCity(D, project, o) {
     return [(x * c.cos - z * c.sin) * s + c.pc[0], (x * c.sin + z * c.cos) * s + c.pc[1]];
   };
   const Wd = (ux, uz, ci) => [ux * cl[ci].cos - uz * cl[ci].sin, ux * cl[ci].sin + uz * cl[ci].cos];   // поворот напрямку
+  const ringsW = zones.map((zn, i) => zn.ring.map(p => Wc(p, zc[i])));   // контури зон на мапі (studs)
+  const boxW = ringsW.map(bounds);
+  const inZones = (x, z) => ringsW.some((R, i) => x >= boxW[i][0] && x <= boxW[i][2] && z >= boxW[i][1] && z <= boxW[i][3] && inPoly(x, z, R));
   const zoneOf = p => {
     for (let i = 0; i < zones.length; i++) {
       const zn = zones[i];
@@ -77,18 +80,115 @@ export function buildCity(D, project, o) {
   };
   // лінія → шматки в studs (лише всередині зон). Кінці, що лежать на межі зони, позначаємо:
   // там лінію «зшиваємо» з лінією сусідньої зони (див. stitch нижче).
+  // Коротка вставка поза зонами в межах одного кластера (між двома його зонами або дорога на мить
+  // виходить за межу й повертається) теж лишається, якщо не налазить на іншу зону, — дорога не рветься.
   const mapLine = pts => {
-    const out = [];
-    for (const pc of splitByZones(pts, zones)) {
+    const out = [], pcs = splitByZones(pts, zones), joined = new Set(), key = p => Math.round(p[0] * 2) + ',' + Math.round(p[1] * 2);
+    for (const pc of pcs) {
       const q = pc.pts;
-      if (!pc.inside || q.length < 2) continue;
-      const zi = zoneOf([(q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2]);
-      const ci = zi >= 0 ? zc[zi] : edgeCluster(q[0]);
+      if (pc.inside || q.length < 2 || polyLen(q) > 60) continue;
+      const za = edgeZone(q[0]), zb = edgeZone(q[q.length - 1]);
+      if (za < 0 || zb < 0 || zc[za] !== zc[zb] || q.slice(1).some((p, i) => inZones(...Wc([(p[0] + q[i][0]) / 2, (p[1] + q[i][1]) / 2], zc[za])))) continue;
+      pc.bridge = zc[za];
+      joined.add(key(q[0])); joined.add(key(q[q.length - 1]));
+    }
+    for (const pc of pcs) {
+      const q = pc.pts;
+      if ((!pc.inside && pc.bridge === undefined) || q.length < 2) continue;
+      const zi = pc.inside ? zoneOf([(q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2]) : -1;
+      const ci = pc.bridge !== undefined ? pc.bridge : zi >= 0 ? zc[zi] : edgeCluster(q[0]);
       if (ci < 0) continue;
-      const line = q.map(p => Wc(p, ci));
+      const line = q.map(p => Wc(p, ci)), end = p => !joined.has(key(p)) && edgeCluster(p) >= 0 ? p : null;
       line.ci = ci;
-      line.edge = [edgeCluster(q[0]) >= 0 ? q[0] : null, edgeCluster(q[q.length - 1]) >= 0 ? q[q.length - 1] : null];
+      line.edge = [end(q[0]), end(q[q.length - 1])];
       out.push(line);
+    }
+    return out;
+  };
+
+  // чи йде відрізок p→q через порожню траву між зонами (усередині зон — не довше за inMax)
+  const acrossGap = (p, q, inMax) => {
+    const d = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(2, Math.ceil(d / 6));
+    let inside = 0;
+    for (let k = 1; k < n; k++) if (inZones(p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n)) inside += d / n;
+    return inside <= inMax;
+  };
+
+  // Межові вулиці. Там, де дві зони стали впритул або між ними вузька щілина, серединою стику кладемо
+  // вулицю, до якої примикають обірвані дороги з обох боків. Лише від першого до останнього примикання
+  // (без хвостів у нікуди) і не там, де вздовж стику вже йде справжня дорога чи колія.
+  const seamRoads = (segs, others, spec) => {
+    const w = spec.w, tol = (o.seam || 0) + 0.5 * s + 3, wide = Math.max(tol, 6 * w), step = 4;
+    const eg = new Grid(64);   // сторони контурів зон
+    ringsW.forEach((R, i) => R.forEach((a, k) => { const b = R[(k + 1) % R.length]; eg.add({ a, b, ci: zc[i] }, [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]); }));
+    const lg = new Grid(64);   // уже наявні дороги й колії
+    for (const g of segs.concat(others)) for (let i = 0; i + 1 < g.line.length; i++) {
+      const a = g.line[i], b = g.line[i + 1];
+      lg.add({ a, b, w: g.w || 0 }, [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]);
+    }
+    const ends = [];   // обірвані кінці на межах зон
+    for (const g of segs) { const L = g.line; if (L.edge && L.edge[0]) ends.push(L[0]); if (L.edge && L.edge[1]) ends.push(L[L.length - 1]); }
+    // найближча точка межі іншого кластера навпроти (з більшим номером — щоб кожен стик один раз);
+    // u — напрямок сторони: сусід має бути навпроти, а не збоку
+    const touch = (p, ci, u) => {
+      let best = null;
+      for (const e of eg.query([p[0] - wide, p[1] - wide, p[0] + wide, p[1] + wide])) {
+        if (e.ci <= ci) continue;
+        const [d, x, z] = segDist(p[0], p[1], e.a, e.b);
+        if (d > wide || (best && d >= best.d)) continue;
+        if (d > tol && Math.abs((x - p[0]) * u[0] + (z - p[1]) * u[1]) / d > 0.7) continue;
+        best = { d, q: [x, z], cj: e.ci };
+      }
+      return best;
+    };
+    const runs = [];
+    ringsW.forEach((R, i) => {
+      const ci = zc[i];
+      const dirOf = k => { const a = R[k], b = R[(k + 1) % R.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; };
+      let k0 = R.findIndex((p, k) => !touch(p, ci, dirOf(k)));   // починаємо з вершини поза стиком, щоб стик не розрізався
+      if (k0 < 0) k0 = 0;
+      let cur = null;
+      const flush = () => { if (cur && cur.pts.length > 1) runs.push(cur); cur = null; };
+      for (let kk = 0; kk < R.length; kk++) {
+        const k = (k0 + kk) % R.length, a = R[k], b = R[(k + 1) % R.length], u = dirOf(k);
+        const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+        for (let q = 0; q < n; q++) {
+          const p = [a[0] + (b[0] - a[0]) * q / n, a[1] + (b[1] - a[1]) * q / n], t = touch(p, ci, u);
+          if (!t || (cur && cur.cj !== t.cj)) flush();
+          if (!t) continue;
+          cur = cur || { cj: t.cj, pts: [], h: [] };
+          cur.pts.push([(p[0] + t.q[0]) / 2, (p[1] + t.q[1]) / 2]);
+          cur.h.push(t.d / 2);   // півширина щілини тут
+        }
+      }
+      flush();
+    });
+    const out = [];
+    for (const run of runs) {
+      const P = run.pts, free = P.map((p, k) => {   // чи не йде тут уздовж стику справжня дорога / колія
+        const q = P[Math.min(k + 1, P.length - 1)], r = P[Math.max(k - 1, 0)], L = Math.hypot(q[0] - r[0], q[1] - r[1]) || 1, t = [(q[0] - r[0]) / L, (q[1] - r[1]) / L];
+        for (const it of lg.query([p[0] - 3 * w, p[1] - 3 * w, p[0] + 3 * w, p[1] + 3 * w])) {
+          const [d] = segDist(p[0], p[1], it.a, it.b), l = Math.hypot(it.b[0] - it.a[0], it.b[1] - it.a[1]) || 1;
+          if (d <= (w + it.w) / 2 + 2 && Math.abs(((it.b[0] - it.a[0]) * t[0] + (it.b[1] - it.a[1]) * t[1]) / l) > 0.85) return false;
+        }
+        return true;
+      });
+      for (let k = 0; k < P.length;) {
+        if (!free[k]) { k++; continue; }
+        let e = k;
+        while (e + 1 < P.length && free[e + 1]) e++;
+        const piece = P.slice(k, e + 1), hit = [];
+        for (const p of ends) {
+          let bi = -1, bd = Infinity;
+          piece.forEach((q, j) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]) - run.h[k + j]; if (d < bd) { bd = d; bi = j; } });
+          if (bd <= tol + 3) hit.push(bi);
+        }
+        if (hit.length > 1) {
+          const line = simplify(chaikin(piece.slice(Math.min(...hit), Math.max(...hit) + 1), 2), 1);
+          if (line.length > 1 && polyLen(line) >= w) out.push(Object.assign(line, { ci: -1, edge: [null, null] }));
+        }
+        k = e + 1;
+      }
     }
     return out;
   };
@@ -143,17 +243,20 @@ export function buildCity(D, project, o) {
       }
       for (const a of stubs) {
         if (a.used) continue;
-        const R = tee.reach(a.g);
+        const R = tee.reach(a.g), Rf = Math.max(R, tee.far(a.g));
         let best = null;
-        for (const it of sg.query([a.p[0] - R, a.p[1] - R, a.p[0] + R, a.p[1] + R])) {
+        for (const it of sg.query([a.p[0] - Rf, a.p[1] - Rf, a.p[0] + Rf, a.p[1] + Rf])) {
           if (it.ci === a.ci || !tee.fits(a.g, it.g)) continue;
           const [d, qx, qz] = segDist(a.p[0], a.p[1], it.a, it.b);
-          if (d > R || (best && d >= best.d)) continue;
-          if (d > 1 && ((qx - a.p[0]) * a.dir[0] + (qz - a.p[1]) * a.dir[1]) / d < tee.cos) continue;   // лише попереду
+          if (d > Rf || (best && d >= best.d)) continue;
+          const ahead = d > 1 ? ((qx - a.p[0]) * a.dir[0] + (qz - a.p[1]) * a.dir[1]) / d : 1;
+          if (ahead < (d > R ? Math.max(tee.cos, 0.8) : tee.cos)) continue;   // лише попереду
+          if (d > R && !acrossGap(a.p, [qx, qz], R)) continue;   // далеко — лише через порожню траву між зонами
           best = { d, q: [qx, qz], g: it.g };
         }
         if (!best) continue;
         a.used = true;
+        if (best.d <= (best.g.w || 0) / 2) continue;   // кінець і так лежить на тій дорозі
         const k = Math.min(best.d / 2, bend(a.g, best.g));
         out.push({ pts: best.d < 0.5 ? [a.p, best.q] : chaikin([a.p, [a.p[0] + a.dir[0] * k, a.p[1] + a.dir[1] * k], best.q], 2), a: a.g, b: best.g, tee: true });
       }
@@ -177,7 +280,7 @@ export function buildCity(D, project, o) {
   };
   const CYL = { shape: 2, up: true };
   const st = { N, s, zones: zones.length, clusters: cl.length, roads: 0, rails: 0, railKm: 0, railByKind: {},
-               stations: 0, platforms: 0, crossings: 0, bridges: 0, joins: 0, railJoins: 0, kept: 0, genDrop: 0, colDrop: 0,
+               stations: 0, platforms: 0, crossings: 0, bridges: 0, joins: 0, railJoins: 0, seams: 0, kept: 0, genDrop: 0, colDrop: 0,
                off: 0, byCat: {}, blocks: 0, minArea: gen.minArea };
 
   // ---- покриття землі: растр у studs ----
@@ -233,18 +336,34 @@ export function buildCity(D, project, o) {
     for (const [x, z] of pts) addRect({ cx: x, cz: z, hx: half, hz: half, ux: 1, uz: 0 }, Object.assign({ a: [x, z], b: [x, z], joint: true }, extra));
   };
 
+  // колії (малюємо нижче, після доріг)
+  const RO = o.rail || {};
+  const railShow = { main: true, service: pick(RO.service || 'auto', N < 2), light: RO.light !== false,
+                     tram: RO.tram !== false, disused: !!RO.disused };
+  const bedW = RO.bedW || 10, gauge = RO.gauge || 5;
+  const railSegs = [];   // { line, r }
+  if (Ly.rails)
+    for (const r of D.rails) if (railShow[r.kind]) for (const line of mapLine(r.pts)) railSegs.push({ line, r, w: r.kind === 'tram' ? gauge + 2 : bedW });
+  const sameRail = (a, b) => (a.r.kind === 'tram') === (b.r.kind === 'tram');
   const roadSegs = [];   // { line, spec, name, t, rank }
   if (Ly.roads)
     for (const r of D.roads) {
       const [defL, kind] = ROAD[r.t.highway];
-      if (kind === 'path' && !show.paths) continue;
+      if (kind === 'path' && !show.paths && r.t.highway !== 'pedestrian') continue;   // пішохідні вулиці лишаємо: вони з'єднують квартали
       if ((kind === 'service' || kind === 'track') && !show.service) continue;
       const spec = roadSpec(r.t, kind, defL, o), rank = { major: 3, minor: 2, service: 1, track: 1, path: 0 }[kind];
       for (const line of mapLine(r.pts)) roadSegs.push({ line, spec, name: r.t.name || r.t.highway, t: r.t, rank, w: spec.w });
     }
+  if (Ly.roads && cl.length > 1) {
+    const spec = roadSpec({ highway: 'residential' }, 'minor', 2, o);
+    for (const line of seamRoads(roadSegs.filter(g => !g.spec.isPath), railSegs, spec)) {
+      roadSegs.push({ line, spec, name: 'Межова вулиця', t: {}, rank: 2, w: spec.w, seam: true });
+      st.seams++;
+    }
+  }
   for (const c of stitch(roadSegs, { reach: g => Math.max(30, 4 * g.spec.w), fits: (a, b) => Math.abs(a.rank - b.rank) <= 1 || a.rank + b.rank >= 5,
                                      bend: (a, b) => 2 * Math.max(a.spec.w, b.spec.w),
-                                     tee: { reach: g => Math.max(60, 6 * g.spec.w), fits: (a, b) => b.rank >= a.rank - 1, cos: 0.5 } })) {
+                                     tee: { reach: g => Math.max(60, 6 * g.spec.w), far: g => Math.max(400, 25 * g.spec.w), fits: (a, b) => b.rank >= a.rank - 1, cos: 0.5 } })) {
     const g = c.tee || c.a.rank >= c.b.rank ? c.a : c.b;   // перемичка — як важливіша з двох доріг (примикання — як сама дорога)
     roadSegs.push({ line: c.pts, spec: g.spec, name: g.name, t: {}, rank: g.rank, join: true });
     st.joins++;
@@ -264,16 +383,8 @@ export function buildCity(D, project, o) {
   }
 
   // ---- залізниця ----
-  const RO = o.rail || {};
-  const railShow = { main: true, service: pick(RO.service || 'auto', N < 2), light: RO.light !== false,
-                     tram: RO.tram !== false, disused: !!RO.disused };
-  const bedW = RO.bedW || 10, gauge = RO.gauge || 5;
-  const railSegs = [];   // { line, r }
-  if (Ly.rails)
-    for (const r of D.rails) if (railShow[r.kind]) for (const line of mapLine(r.pts)) railSegs.push({ line, r, w: r.kind === 'tram' ? gauge + 2 : bedW });
-  const sameRail = (a, b) => (a.r.kind === 'tram') === (b.r.kind === 'tram');
   for (const c of stitch(railSegs, { reach: () => Math.max(60, 6 * bedW), fits: sameRail, bend: () => 4 * bedW,
-                                     tee: { reach: () => Math.max(80, 8 * bedW), fits: sameRail, cos: 0.85 } })) {
+                                     tee: { reach: () => Math.max(80, 8 * bedW), far: () => Math.max(400, 30 * bedW), fits: sameRail, cos: 0.85 } })) {
     const g = c.tee || c.a.r.kind === 'main' || c.b.r.kind !== 'main' ? c.a : c.b;
     railSegs.push({ line: c.pts, r: { kind: g.r.kind, t: { name: g.r.t.name } }, join: true });
     st.railJoins++;
@@ -474,6 +585,6 @@ export function buildCity(D, project, o) {
   if (terrain) kids.unshift(terrain);
   kids.push(...spawnList);
   const root = { cls: 'Model', name: o.modelName || 'City', kids };
-  const zonesW = zones.map((zn, i) => zn.ring.concat([zn.ring[0]]).map(p => Wc(p, zc[i])));
+  const zonesW = ringsW.map(R => R.concat([R[0]]));
   return { root, flat, G, st, ext, s, N, zonesW, pinsW, stationsW, blds, mapPoint };
 }

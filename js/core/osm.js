@@ -1,6 +1,6 @@
 // Крок 1: дані Overpass → метри, категорії, дороги, колії, станції.
-import { BUILDING_CAT, CATS, coverCode, LANDUSE_CAT, levels, railKind, ROAD, tagCat, WATER_W } from './config.js?v=1.4';
-import { bounds, Grid, inRect, inRings, obb, rectBox, stitch } from './geometry.js?v=1.4';
+import { BUILDING_CAT, CATS, coverCode, LANDUSE_CAT, levels, railKind, ROAD, tagCat, WATER_W } from './config.js?v=1.5';
+import { bounds, Grid, inRect, inRings, obb, rectBox, stitch } from './geometry.js?v=1.5';
 
 export function unionBox(boxes) {
   return { s: Math.min(...boxes.map(b => b.s)), w: Math.min(...boxes.map(b => b.w)),

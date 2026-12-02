@@ -1,9 +1,9 @@
 // Панель результату й експорт .rbxmx.
-import { CATS, COVER, RAIL_STYLE } from '../core/config.js?v=1.4';
-import { build, compiling, covered, dataInfo, engine, loadData, loading, projState, setBusy, world, worldKey } from './data.js?v=1.4';
-import { $, escH, fmtDate, icon, status } from './dom.js?v=1.4';
-import { fileBase, modelName } from './hub.js?v=1.4';
-import { readOpts } from './settings.js?v=1.4';
+import { CATS, COVER, RAIL_STYLE } from '../core/config.js?v=1.5';
+import { build, compiling, covered, dataInfo, engine, loadData, loading, projState, setBusy, world, worldKey } from './data.js?v=1.5';
+import { $, escH, fmtDate, icon, status } from './dom.js?v=1.5';
+import { fileBase, modelName } from './hub.js?v=1.5';
+import { readOpts } from './settings.js?v=1.5';
 
 export let exporting = false;
 
@@ -23,7 +23,7 @@ export function renderInspector() {
   html += '<div class="subh">Деталі</div><dl class="dl">' +
     row('Зони / кластери', `${st.zones} / ${st.clusters}`) + row('Станції', st.stations) + row('Платформи', st.platforms) +
     row('Переїзди', st.crossings) + row('Мости', st.bridges) +
-    (st.zones > 1 ? row('Зшито на стиках зон', `${st.joins || 0} доріг · ${st.railJoins || 0} колій`) : '') +
+    (st.zones > 1 ? row('Зшито на стиках зон', `${st.joins || 0} доріг · ${st.railJoins || 0} колій`) + row('Межові вулиці', st.seams || 0) : '') +
     (w.ground === 'terrain' ? row('Блоки Terrain', st.blocks) : '') +
     row(`Малі будівлі (< ${st.minArea} м²)`, st.genDrop) + row('Не вмістились', st.colDrop) + (st.off ? row('Вимкнені типи', st.off) : '') +
     row('Компіляція', `${(w.wall / 1000).toFixed(2)} с`) + '</dl>';

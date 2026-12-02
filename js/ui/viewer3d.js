@@ -1,8 +1,8 @@
 // 3D-перегляд і політ над мапою (three.js).
-import { compiling, world } from './data.js?v=1.4';
-import { $, escH, icon } from './dom.js?v=1.4';
-import { homeOpen } from './hub.js?v=1.4';
-import { dpr, groundImage, vcache } from './plan.js?v=1.4';
+import { compiling, world } from './data.js?v=1.5';
+import { $, escH, icon } from './dom.js?v=1.5';
+import { homeOpen } from './hub.js?v=1.5';
+import { dpr, groundImage, vcache } from './plan.js?v=1.5';
 
 // three.js вантажимо на вимогу з кількох CDN; камеру й політ рахуємо самі
 export let threeP = null;

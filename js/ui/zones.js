@@ -1,11 +1,11 @@
 // Зони й шпильки на карті, їхні списки.
-import { inPoly } from '../core/geometry.js?v=1.4';
-import { $, escH, icon, uid, ZCOL } from './dom.js?v=1.4';
-import { map, MID_ICON, MOVE_ICON, PIN_ICON, VTX_ICON } from './map.js?v=1.4';
-import { project } from './project.js?v=1.4';
-import { changed } from './settings.js?v=1.4';
-import { showTab } from './tabs.js?v=1.4';
-import { mode, showHint } from './tools.js?v=1.4';
+import { inPoly } from '../core/geometry.js?v=1.5';
+import { $, escH, icon, uid, ZCOL } from './dom.js?v=1.5';
+import { map, MID_ICON, MOVE_ICON, PIN_ICON, VTX_ICON } from './map.js?v=1.5';
+import { project } from './project.js?v=1.5';
+import { changed } from './settings.js?v=1.5';
+import { showTab } from './tabs.js?v=1.5';
+import { mode, showHint } from './tools.js?v=1.5';
 
 export const zL = new Map(), pL = new Map();   // шари Leaflet для зон і шпильок
 export let sel = null, handles = [];   // вибрана зона й маркери її вершин

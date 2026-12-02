@@ -1,13 +1,13 @@
 // Інструменти малювання й гарячі клавіші.
-import { build } from './data.js?v=1.4';
-import { $ } from './dom.js?v=1.4';
-import { undo } from './history.js?v=1.4';
-import { homeOpen } from './hub.js?v=1.4';
-import { map } from './map.js?v=1.4';
-import { project, projectOpen, save } from './project.js?v=1.4';
-import { changed } from './settings.js?v=1.4';
-import { showTab } from './tabs.js?v=1.4';
-import { addPin, addZone, rectPts, removeZone, sel, select } from './zones.js?v=1.4';
+import { build } from './data.js?v=1.5';
+import { $ } from './dom.js?v=1.5';
+import { undo } from './history.js?v=1.5';
+import { homeOpen } from './hub.js?v=1.5';
+import { map } from './map.js?v=1.5';
+import { project, projectOpen, save } from './project.js?v=1.5';
+import { changed } from './settings.js?v=1.5';
+import { showTab } from './tabs.js?v=1.5';
+import { addPin, addZone, rectPts, removeZone, sel, select } from './zones.js?v=1.5';
 
 export let mode = 'none', draft = null;   // поточний інструмент і недомальована фігура
 

@@ -1,10 +1,10 @@
 // Команди двигуна: load / build / export / abort. Працює у фоновому потоці або в основному.
-import { buildCity } from '../core/build.js?v=1.4';
-import { prepareOSM } from '../core/osm.js?v=1.4';
-import { toRbxmx } from '../core/rbxmx.js?v=1.4';
-import { hashStr, IDB } from './cache.js?v=1.4';
-import { fetchOSM, OSM_V } from './overpass.js?v=1.4';
-import { packWorld } from './pack.js?v=1.4';
+import { buildCity } from '../core/build.js?v=1.5';
+import { prepareOSM } from '../core/osm.js?v=1.5';
+import { toRbxmx } from '../core/rbxmx.js?v=1.5';
+import { hashStr, IDB } from './cache.js?v=1.5';
+import { fetchOSM, OSM_V } from './overpass.js?v=1.5';
+import { packWorld } from './pack.js?v=1.5';
 
 export const ENGINE = { data: null, dkey: null, built: new Map(), pruned: false, abort: null };
 export async function engineHandle(m, progress = () => { }) {

@@ -1,6 +1,6 @@
 // Крок 2: масштаб, генералізація й компонування зон в одну суцільну мапу.
-import { STUDS_PER_M } from './config.js?v=1.4';
-import { bounds, inPoly, segDist, segT } from './geometry.js?v=1.4';
+import { STUDS_PER_M } from './config.js?v=1.5';
+import { bounds, inPoly, segDist, segT } from './geometry.js?v=1.5';
 
 export function autoRules(N) {   // генералізація: що прибирати на дрібному масштабі
   return { paths: N < 1.5, service: N < 2.5, garages: N < 2, minArea: Math.round(15 * N * N) };

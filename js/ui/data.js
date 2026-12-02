@@ -1,16 +1,16 @@
 // Дані OSM, компіляція світу у фоні, кеш скомпільованих мап.
-import { CATS } from '../core/config.js?v=1.4';
-import { hashStr, IDB } from '../engine/cache.js?v=1.4';
-import { engineHandle } from '../engine/engine.js?v=1.4';
-import { $, escH, fmtDate, status } from './dom.js?v=1.4';
-import { record } from './history.js?v=1.4';
-import { exporting, renderInspector } from './inspector.js?v=1.4';
-import { makeThumb, paint, requestFit } from './plan.js?v=1.4';
-import { project, save } from './project.js?v=1.4';
-import { readOpts } from './settings.js?v=1.4';
-import { showTab } from './tabs.js?v=1.4';
-import { cur3d, render3D } from './viewer3d.js?v=1.4';
-import { ensurePinZone } from './zones.js?v=1.4';
+import { CATS } from '../core/config.js?v=1.5';
+import { hashStr, IDB } from '../engine/cache.js?v=1.5';
+import { engineHandle } from '../engine/engine.js?v=1.5';
+import { $, escH, fmtDate, status } from './dom.js?v=1.5';
+import { record } from './history.js?v=1.5';
+import { exporting, renderInspector } from './inspector.js?v=1.5';
+import { makeThumb, paint, requestFit } from './plan.js?v=1.5';
+import { project, save } from './project.js?v=1.5';
+import { readOpts } from './settings.js?v=1.5';
+import { showTab } from './tabs.js?v=1.5';
+import { cur3d, render3D } from './viewer3d.js?v=1.5';
+import { ensurePinZone } from './zones.js?v=1.5';
 
 export let world = null, lastN = null, timer = null, thumbTimer = null;   // world — скомпільована мапа, яку показуємо
 export function resetWorld() {   // інший проєкт: стару мапу не показуємо
@@ -36,7 +36,7 @@ export const engine = (() => {
     for (const [id, x] of waits) { waits.delete(id); runLocal(x.m, x.onProgress).then(x.res); }
   };
   try {
-    w = new Worker(new URL('../engine/worker.js?v=1.4', import.meta.url), { type: 'module' });
+    w = new Worker(new URL('../engine/worker.js?v=1.5', import.meta.url), { type: 'module' });
     w.onmessage = e => {
       ok = true;
       const x = waits.get(e.data.id);

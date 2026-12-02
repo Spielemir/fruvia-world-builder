@@ -1,8 +1,8 @@
 // Завантаження даних OpenStreetMap з Overpass API: один запит на всі зони, сервери по черзі.
 // Лише якщо сервер прямо відповів, що спільний запит завеликий, качаємо зони по одній.
-import { AMENITY_CAT, ROAD, WATER_W } from '../core/config.js?v=1.4';
-import { unionBox } from '../core/osm.js?v=1.4';
-import { hashStr, IDB } from './cache.js?v=1.4';
+import { AMENITY_CAT, ROAD, WATER_W } from '../core/config.js?v=1.5';
+import { unionBox } from '../core/osm.js?v=1.5';
+import { hashStr, IDB } from './cache.js?v=1.5';
 
 export const SERVERS = [
   'https://overpass-api.de/api/interpreter',

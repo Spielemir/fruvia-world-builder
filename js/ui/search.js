@@ -1,7 +1,7 @@
 // Пошук місця (Nominatim, запасний — Photon).
-import { $, escH, status } from './dom.js?v=1.4';
-import { map } from './map.js?v=1.4';
-import { showTab } from './tabs.js?v=1.4';
+import { $, escH, status } from './dom.js?v=1.5';
+import { map } from './map.js?v=1.5';
+import { showTab } from './tabs.js?v=1.5';
 
 $('btnFind').onclick = async () => {
   const q = $('q').value.trim();

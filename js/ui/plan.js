@@ -1,8 +1,8 @@
 // План (вид зверху) на canvas.
-import { CATS, COVER } from '../core/config.js?v=1.4';
-import { inRect } from '../core/geometry.js?v=1.4';
-import { compiling, world } from './data.js?v=1.4';
-import { $, escH } from './dom.js?v=1.4';
+import { CATS, COVER } from '../core/config.js?v=1.5';
+import { inRect } from '../core/geometry.js?v=1.5';
+import { compiling, world } from './data.js?v=1.5';
+import { $, escH } from './dom.js?v=1.5';
 
 export const cv = $('prev'), ctx = cv.getContext('2d');
 export let view = { x: 0, z: 0, sc: 1 }, paintReq = 0, needFit = true;
