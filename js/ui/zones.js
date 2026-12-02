@@ -1,17 +1,15 @@
-// Зони й шпильки на карті, їхні списки.
-import { inPoly } from '../core/geometry.js?v=1.5';
-import { $, escH, icon, uid, ZCOL } from './dom.js?v=1.5';
-import { map, MID_ICON, MOVE_ICON, PIN_ICON, VTX_ICON } from './map.js?v=1.5';
-import { project } from './project.js?v=1.5';
-import { changed } from './settings.js?v=1.5';
-import { showTab } from './tabs.js?v=1.5';
-import { mode, showHint } from './tools.js?v=1.5';
+import { inPoly } from '../core/geometry.js?v=2.0';
+import { $, escH, icon, uid, ZCOL } from './dom.js?v=2.0';
+import { map, MID_ICON, MOVE_ICON, PIN_ICON, VTX_ICON } from './map.js?v=2.0';
+import { project } from './project.js?v=2.0';
+import { changed } from './settings.js?v=2.0';
+import { showTab } from './tabs.js?v=2.0';
+import { mode, showHint } from './tools.js?v=2.0';
 
-export const zL = new Map(), pL = new Map();   // шари Leaflet для зон і шпильок
-export let sel = null, handles = [];   // вибрана зона й маркери її вершин
+export const zL = new Map(), pL = new Map();
+export let sel = null, handles = [];
 export function resetSel() { sel = null; }
 
-// ---------- зони й шпильки на карті ----------
 export function zoneColor(z) { return ZCOL[project.zones.indexOf(z) % ZCOL.length]; }
 export const rectPts = b => [[b.getSouth(), b.getWest()], [b.getNorth(), b.getWest()], [b.getNorth(), b.getEast()], [b.getSouth(), b.getEast()]];
 
@@ -43,7 +41,7 @@ export function select(id) {
   const z = project.zones.find(z => z.id === id);
   if (z) {
     const poly = zL.get(z.id);
-    z.pts.forEach((pt, i) => {   // вершини: тягнути; ПКМ — прибрати
+    z.pts.forEach((pt, i) => {
       const h = L.marker(pt, { draggable: true, icon: VTX_ICON }).addTo(map);
       h.on('drag', e => moveVertex(z, i, e.target.getLatLng()));
       h.on('dragend', () => { select(z.id); changed(true); });
@@ -53,7 +51,7 @@ export function select(id) {
       });
       handles.push(h);
     });
-    z.pts.forEach((pt, i) => {   // середини ребер: потягнути — нова вершина
+    z.pts.forEach((pt, i) => {
       const nx = z.pts[(i + 1) % z.pts.length];
       const h = L.marker([(pt[0] + nx[0]) / 2, (pt[1] + nx[1]) / 2], { draggable: true, icon: MID_ICON }).addTo(map);
       let ins = -1;
@@ -100,7 +98,7 @@ export function removeZone(id) {
   changed(true);
 }
 export function pointInZone(lat, lng, z) { return inPoly(lng, lat, z.pts.map(([a, b]) => [b, a])); }
-export function ensurePinZone(p) {   // шпилька поза зонами → зона 300×300 м навколо неї
+export function ensurePinZone(p) {
   if (project.zones.some(z => pointInZone(p.lat, p.lng, z))) return;
   const dl = 150 / 110574, dg = 150 / (111320 * Math.cos(p.lat * Math.PI / 180));
   addZone('rect', [[p.lat - dl, p.lng - dg], [p.lat + dl, p.lng - dg], [p.lat + dl, p.lng + dg], [p.lat - dl, p.lng + dg]], `Навколо: ${p.name}`);
@@ -122,12 +120,13 @@ export function zoneAreaKm2(z) {
 
 export function renderLists() {
   const total = project.zones.reduce((t, z) => t + zoneAreaKm2(z), 0);
-  $('zonesBadge').textContent = project.zones.length ? `${project.zones.length} · ${total.toFixed(2)} км²` : '';
+  $('zonesBadge').textContent = project.zones.length ? `${total.toFixed(2)} км²` : '';
   $('zoneList').innerHTML = project.zones.length ? project.zones.map(z => `
     <div class="item ${z.id === sel ? 'sel' : ''}" data-id="${z.id}" data-kind="zone">
       <span class="dot" style="background:${zoneColor(z)}"></span>
       <input value="${escH(z.name)}" data-act="name" spellcheck="false">
       <span class="meta">${zoneAreaKm2(z).toFixed(2)} км²</span>
+      ${project.zones.indexOf(z) ? `<button data-act="up" title="Раніше в порядку (для компонування ланцюжком)">${icon('up', 'sm')}</button>` : ''}
       <button data-act="go" title="Показати">${icon('target', 'sm')}</button>
       <button data-act="del" title="Видалити">${icon('x', 'sm')}</button>
     </div>`).join('')
@@ -161,6 +160,11 @@ for (const box of [$('zoneList'), $('pinList')]) {
     if (btn.dataset.act === 'go') {
       if (isZone) { const z = project.zones.find(z => z.id === id); map.fitBounds(L.latLngBounds(z.pts).pad(0.2)); select(id); }
       else { const p = project.pins.find(p => p.id === id); map.setView([p.lat, p.lng], Math.max(map.getZoom(), 16)); }
+    }
+    if (btn.dataset.act === 'up' && isZone) {
+      const i = project.zones.findIndex(z => z.id === id);
+      if (i > 0) { [project.zones[i - 1], project.zones[i]] = [project.zones[i], project.zones[i - 1]]; redrawAll(); changed(true); }
+      return;
     }
     if (btn.dataset.act === 'del') {
       if (isZone) removeZone(id);

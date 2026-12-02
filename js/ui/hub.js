@@ -1,9 +1,10 @@
-// Стартовий екран зі списком проєктів, файли .json.
-import { IDB } from '../engine/cache.js?v=1.5';
-import { $, escH, fmtDate, icon, status, uid } from './dom.js?v=1.5';
-import { renderInspector } from './inspector.js?v=1.5';
-import { map } from './map.js?v=1.5';
-import { loadProject, newProject, project, save, setProjectOpen, store } from './project.js?v=1.5';
+import { IDB } from '../engine/cache.js?v=2.0';
+import { $, confirmBox, escH, fmtDate, icon, modal, status, toast, uid } from './dom.js?v=2.0';
+import { renderInspector } from './inspector.js?v=2.0';
+import { map } from './map.js?v=2.0';
+import { loadProject, newProject, project, save, setProjectOpen, store } from './project.js?v=2.0';
+
+const zonesLabel = n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'зона' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'зони' : 'зон');
 
 export function showHome() {
   save();
@@ -15,13 +16,13 @@ export function showHome() {
       <div class="thumb">${e.thumb ? `<img src="${e.thumb}" alt="">` : icon('map')}</div>
       ${i === 0 && !q ? '<span class="tag">останній</span>' : ''}
       <div class="cbody"><div class="cname">${escH(e.name)}</div>
-        <div class="cmeta">${e.zones} зон · ${e.pins} шпильок · ${fmtDate(e.updated)}</div></div>
+        <div class="cmeta">${zonesLabel(e.zones)}, ${fmtDate(e.updated)}</div></div>
       <div class="cact">
         <button data-act="dup" title="Дублювати">${icon('copy', 'sm')}</button>
         <button data-act="del" title="Видалити">${icon('trash', 'sm')}</button>
       </div>
     </div>`).join('')
-    : `<div class="empty">${all.length ? 'Нічого не знайдено.' : 'Проєктів ще немає. Створіть перший ліворуч.'}</div>`;
+    : `<div class="empty">${all.length ? 'Нічого не знайдено.' : 'Проєктів ще немає. Введіть назву вгорі й натисніть «Створити».'}</div>`;
   $('home').style.display = 'grid';
   setTimeout(() => $('hName').focus(), 50);
 }
@@ -35,21 +36,27 @@ $('hNew').onclick = () => {
   loadProject(p);
   save();
 };
-$('hName').onkeydown = e => { if (e.key === 'Enter') $('hNew').click(); };
+$('hForm').onsubmit = e => e.preventDefault();
 $('hSearch').oninput = showHome;
 $('hOpen').onclick = () => $('fileOpen').click();
 $('btnHome').onclick = showHome;
+$('recent').addEventListener('wheel', e => {
+  const el = $('recent');
+  if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) { el.scrollLeft += e.deltaY; e.preventDefault(); }
+}, { passive: false });
 $('recent').onclick = e => {
   const card = e.target.closest('.card');
   if (!card) return;
   const id = card.dataset.id, btn = e.target.closest('button'), entry = store.index().find(x => x.id === id);
   if (btn && btn.dataset.act === 'del') {
-    if (confirm(`Видалити проєкт «${entry ? entry.name : ''}» з браузера?`)) {
+    confirmBox('Видалити проєкт?', `«${escH(entry ? entry.name : '')}» зникне з цього браузера. Файли .json, які ви зберегли, лишаться.`, 'Видалити', true).then(ok => {
+      if (!ok) return;
       store.remove(id);
       IDB.del('world', id);
       if (project.id === id) setProjectOpen(false);
       showHome();
-    }
+      toast('Проєкт видалено');
+    });
     return;
   }
   if (btn && btn.dataset.act === 'dup') {
@@ -83,7 +90,7 @@ $('fileOpen').onchange = async e => {
     loadProject(p);
     save();
     status('Відкрито проєкт ' + escH(project.name));
-  } catch (err) { alert('Не вдалося прочитати файл: ' + err.message); }
+  } catch (err) { modal({ title: 'Не вдалося відкрити файл', html: `Це не схоже на проєкт Fruvia World Builder (${escH(err.message)}).` }); }
   e.target.value = '';
 };
 $('projName').onchange = () => { save(); renderInspector(); };

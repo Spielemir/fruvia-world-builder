@@ -1,6 +1,4 @@
-// Растр покриття землі (вода, ліси, поля) і склеювання клітинок у прямокутники.
-
-export function fillRings(G, rings, code, mask, mval) {   // заливка полігона з дірками; mask — лише клітинки свого кластера
+export function fillRings(G, rings, code, mask, mval) {
   let z0 = Infinity, z1 = -Infinity;
   for (const r of rings) for (const p of r) { if (p[1] < z0) z0 = p[1]; if (p[1] > z1) z1 = p[1]; }
   const r0 = Math.max(0, Math.floor((z0 - G.Z0) / G.c)), r1 = Math.min(G.H - 1, Math.floor((z1 - G.Z0) / G.c));
@@ -22,7 +20,7 @@ export function fillRings(G, rings, code, mask, mval) {   // заливка по
   }
 }
 
-export function fillLine(G, pts, w, code) {   // товста лінія (річка, струмок)
+export function fillLine(G, pts, w, code) {
   const r = Math.max(w, G.c) / 2, r2 = r * r;
   for (let i = 0; i + 1 < pts.length; i++) {
     const ax = pts[i][0], az = pts[i][1], dx = pts[i + 1][0] - ax, dz = pts[i + 1][1] - az, L2 = dx * dx + dz * dz || 1;
@@ -40,7 +38,7 @@ export function fillLine(G, pts, w, code) {   // товста лінія (річ
   }
 }
 
-export function meshRects(G, maxRun) {   // склеює однакові клітинки у великі прямокутники
+export function meshRects(G, maxRun) {
   const used = new Uint8Array(G.W * G.H), out = [];
   for (let r = 0; r < G.H; r++)
     for (let q = 0; q < G.W; q++) {

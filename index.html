@@ -5,17 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fruvia World Builder</title>
 <meta name="description" content="Планова генерація реальних міст і залізниць з OpenStreetMap для Roblox Studio">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Crect width=%2224%22 height=%2224%22 rx=%225%22 fill=%22%234f8cff%22/%3E%3Cpath d=%22M12 4.5 5.5 8.2v7.6L12 19.5l6.5-3.7V8.2z%22 fill=%22none%22 stroke=%22white%22 stroke-width=%221.6%22/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
+<link rel="stylesheet" href="https://fonts.bunny.net/css?family=ibm-plex-sans:400,500,600|ibm-plex-mono:400,500&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<link rel="stylesheet" href="css/base.css?v=1.5">
-<link rel="stylesheet" href="css/layout.css?v=1.5">
-<link rel="stylesheet" href="css/viewer.css?v=1.5">
-<link rel="stylesheet" href="css/hub.css?v=1.5">
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="css/base.css?v=2.0">
+<link rel="stylesheet" href="css/layout.css?v=2.0">
+<link rel="stylesheet" href="css/viewer.css?v=2.0">
+<link rel="stylesheet" href="css/hub.css?v=2.0">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M12 2.5 3.5 7.2v9.6L12 21.5l8.5-4.7V7.2z"/><path d="M3.5 7.2 12 12l8.5-4.8M12 12v9.5"/></symbol>
   <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/></symbol>
   <symbol id="i-plan" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 3.5v17M14.5 3.5v17"/></symbol>
   <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 2.5 3.5 7.2v9.6L12 21.5l8.5-4.7V7.2z"/><path d="M3.5 7.2 12 12l8.5-4.8M12 12v9.5"/></symbol>
@@ -37,6 +38,9 @@
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6.5h16M9 6.5V4.5h6v2M6.5 6.5l1 13h9l1-13"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6M12 17h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8h.01"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 14.5 6-6 6 6"/></symbol>
   <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M15 4.5v15"/></symbol>
   <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></symbol>
   <symbol id="i-train" viewBox="0 0 24 24"><rect x="5.5" y="3.5" width="13" height="13" rx="3"/><path d="M5.5 10.5h13M9 20.5l-2 1M15 20.5l2 1M9 13.5h.01M15 13.5h.01"/></symbol>
@@ -45,51 +49,48 @@
   <symbol id="i-home" viewBox="0 0 24 24"><path d="m4 10.5 8-6.5 8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/></symbol>
 </svg>
 
-<!-- ================= хаб проєктів ================= -->
-<div id="home">
-  <div class="hub-top">
-    <div class="mark"><svg class="ic"><use href="#i-logo"/></svg></div>
-    <b>Fruvia World Builder</b><span class="ver">v1.5</span>
-    <span class="sp"></span>
-    <button id="hOpen"><svg class="ic sm"><use href="#i-folder"/></svg>Відкрити .json</button>
-  </div>
-  <div class="hub">
-    <aside class="hub-side">
-      <div class="new">
-        <h3>Новий проєкт</h3>
-        <input id="hName" placeholder="Назва, напр. «Луцьк — центр»">
-        <button id="hNew" class="primary block">Створити проєкт</button>
-      </div>
-      <div>
-        <h3>Як це працює</h3>
-        <ol>
-          <li>Знайдіть місто й виділіть потрібні ділянки рамкою або контуром.</li>
-          <li>Оберіть масштаб і шари: дороги, залізниця, вода, забудова.</li>
-          <li>Зберіть мапу й експортуйте <code>.rbxmx</code> у Roblox Studio.</li>
-        </ol>
-      </div>
-      <div class="foot">
-        Дані карти © OpenStreetMap contributors.<br>
-        Проєкти зберігаються в цьому браузері. Для резервної копії використовуйте «Зберегти .json».<br><br>
-        Локальний запуск:<br><code>python3 -m http.server 8000</code>
-      </div>
-    </aside>
-    <main class="hub-main">
-      <div class="hub-head">
-        <h2>Проєкти</h2><span class="count" id="recentCount"></span>
-        <span class="sp"></span>
-        <input id="hSearch" placeholder="Пошук проєкту">
-      </div>
-      <div id="recent" class="cards"></div>
-    </main>
-  </div>
+<div id="splash">
+  <canvas class="topo"></canvas>
+  <img class="sp-logo" src="assets/logo.png" alt="Fruvia World Builder">
+  <div class="sp-bar"><i></i></div>
 </div>
 
-<!-- ================= редактор ================= -->
+<div id="home">
+  <canvas class="topo"></canvas>
+  <div class="hub-top">
+    <img class="mark" src="assets/mark.png" alt="">
+    <span class="ver">Fruvia World Builder 2.0, альфа</span>
+    <span class="sp"></span>
+    <button id="hHelp" class="ghost"><svg class="ic sm"><use href="#i-help"/></svg>Як це працює</button>
+    <button id="hAbout" class="ghost"><svg class="ic sm"><use href="#i-info"/></svg>Про програму</button>
+  </div>
+  <div class="hub-hero">
+    <img class="hero-logo" src="assets/logo.png" alt="Fruvia World Builder">
+    <p class="hero-sub">Справжнє місто чи залізниця з OpenStreetMap, готові для Roblox Studio</p>
+    <form class="hero-new" id="hForm">
+      <input id="hName" placeholder="Назва проєкту, наприклад «Луцьк, центр»" maxlength="60" spellcheck="false" aria-label="Назва нового проєкту">
+      <button id="hNew" class="primary" type="submit">Створити проєкт</button>
+    </form>
+    <button id="hOpen" class="link" type="button">або відкрийте збережений файл .json</button>
+  </div>
+  <section class="hub-dock" aria-labelledby="dockTitle">
+    <div class="dock-head">
+      <h2 id="dockTitle">Ваші проєкти</h2><span class="count" id="recentCount"></span>
+      <span class="sp"></span>
+      <input id="hSearch" placeholder="Знайти проєкт" spellcheck="false" aria-label="Знайти проєкт">
+    </div>
+    <div id="recent" class="cards"></div>
+  </section>
+  <footer class="hub-foot">
+    Дані карти: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">учасники OpenStreetMap</a>, ODbL.
+    Висоти: Terrain Tiles. Не пов'язано з Roblox Corporation. <a href="#" id="hLegal">Умови й ліцензії</a>
+  </footer>
+</div>
+
 <div id="app">
   <header id="top">
     <div class="tl">
-      <div class="brand"><div class="mark"><svg class="ic"><use href="#i-logo"/></svg></div><b>Fruvia World Builder</b></div>
+      <div class="brand"><img class="mark" src="assets/mark.png" alt=""><b>Fruvia</b></div>
       <button id="btnHome" class="ghost icon" title="Усі проєкти"><svg class="ic"><use href="#i-grid"/></svg></button>
       <input id="projName" placeholder="Назва проєкту" spellcheck="false">
       <span id="saveState"></span>
@@ -104,6 +105,7 @@
       <button id="btnRedo" class="ghost icon" title="Повторити (Ctrl+Y)"><svg class="ic"><use href="#i-redo"/></svg></button>
       <button id="btnSaveFile" class="ghost icon" title="Зберегти проєкт у .json (Ctrl+S)"><svg class="ic"><use href="#i-save"/></svg></button>
       <button id="btnInsp" class="ghost icon" title="Панель результату"><svg class="ic"><use href="#i-panel"/></svg></button>
+      <button id="btnHelp" class="ghost icon" title="Гарячі клавіші (?)"><svg class="ic"><use href="#i-help"/></svg></button>
       <span class="vsep"></span>
       <button id="btnBuild" title="Зібрати мапу (B)"><svg class="ic"><use href="#i-build"/></svg>Зібрати</button>
       <button id="btnExport" class="primary" disabled title="Експортувати .rbxmx"><svg class="ic"><use href="#i-download"/></svg>Експорт</button>
@@ -111,7 +113,7 @@
   </header>
 
   <div id="main">
-    <!-- ліва панель: вхідні налаштування -->
+
     <aside id="left" class="side">
       <div class="searchbox">
         <div class="in"><svg class="ic sm"><use href="#i-search"/></svg><input id="q" placeholder="Місто, адреса або координати"></div>
@@ -149,7 +151,13 @@
               </select>
             </div>
             <div class="field" id="maxSizeRow"><span>Макс. габарит</span><label class="num"><input id="maxSize" type="number" value="6000" min="1000" step="500"><i>studs</i></label></div>
-            <div class="field" title="0 — зони стоять впритул, дороги на стиках з'єднуються"><span>Шов між зонами</span><label class="num"><input id="seam" type="number" value="0" min="0" step="5"><i>studs</i></label></div>
+            <div class="field" title="Зони стають по черзі (1, 2, 3…), кожна туди, куди веде колія з попередньої. Для залізниці."><span>Компонування</span>
+              <select id="layout">
+                <option value="center">Навколо центру</option>
+                <option value="chain">Ланцюжком: 1 → 2 → 3…</option>
+              </select>
+            </div>
+            <div class="field" title="0: зони стоять впритул, дороги на стиках з'єднуються"><span>Шов між зонами</span><label class="num"><input id="seam" type="number" value="0" min="0" step="5"><i>studs</i></label></div>
             <p class="note" id="scaleInfo"></p>
           </div>
         </div>
@@ -170,6 +178,29 @@
             <div class="field" title="Службові проїзди та ґрунтові дороги"><span>Проїзди</span><select id="service"><option value="auto">Авто</option><option value="yes">Так</option><option value="no">Ні</option></select></div>
             <div class="field"><span>Гаражі й сараї</span><select id="garages"><option value="auto">Авто</option><option value="yes">Так</option><option value="no">Ні</option></select></div>
             <div class="field"><span>Поверхня</span><select id="ground"><option value="terrain">Terrain</option><option value="parts">Part-и</option></select></div>
+          </div>
+        </div>
+
+        <div class="sec open" data-sec="relief">
+          <button class="sec-h"><svg class="ic sm chev"><use href="#i-chev"/></svg>Рельєф</button>
+          <div class="sec-b">
+            <div class="field" title="Висоти з Terrain Tiles (SRTM ≈30 м). Ухили зберігаються такими, як у реальності, з урахуванням масштабу"><span>Висоти</span>
+              <select id="relief">
+                <option value="0">Пласка земля</option>
+                <option value="1" selected>Реальні</option>
+                <option value="1.5">Підсилені ×1.5</option>
+                <option value="2">Підсилені ×2</option>
+                <option value="3">Підсилені ×3</option>
+              </select>
+            </div>
+            <div class="field" title="Наскільки згладжувати пагорби. Дороги й колії завжди йдуть плавним ухилом"><span>Згладжування</span>
+              <select id="reliefSmooth">
+                <option value="0.5">Мінімальне</option>
+                <option value="1" selected>Звичайне</option>
+                <option value="2">Сильне</option>
+              </select>
+            </div>
+            <p class="note" id="reliefNote">Земля під дорогами, коліями й будинками вирівнюється, вода лягає в русла, круті схили стають скелями. Працює з поверхнею Terrain.</p>
           </div>
         </div>
 
@@ -202,7 +233,7 @@
           <button class="sec-h"><svg class="ic sm chev"><use href="#i-chev"/></svg>Забудова за типами</button>
           <div class="sec-b">
             <table class="cats" id="legend"></table>
-            <p class="note">Кожна будівля — суцільний куб кольору свого типу, висота за поверховістю. Будівлі під шпильками генеруються завжди.</p>
+            <p class="note">Кожна будівля стає суцільним кубом кольору свого типу, висота залежить від поверховості. Будівлі під шпильками генеруються завжди.</p>
           </div>
         </div>
 
@@ -219,7 +250,6 @@
       <input type="file" id="fileOpen" accept=".json,application/json" hidden>
     </aside>
 
-    <!-- сцена -->
     <section id="center">
       <div id="stage">
         <div id="map"></div>
@@ -230,7 +260,7 @@
           <div class="vsep2"></div>
           <button data-mode="rect" title="Рамка (R)"><svg class="ic"><use href="#i-rect"/></svg></button>
           <button data-mode="poly" title="Контур (P)"><svg class="ic"><use href="#i-poly"/></svg></button>
-          <button data-mode="pin" title="Шпилька — обов'язковий об'єкт (M)"><svg class="ic"><use href="#i-pin"/></svg></button>
+          <button data-mode="pin" title="Шпилька: об'єкт, який обов'язково буде на мапі (M)"><svg class="ic"><use href="#i-pin"/></svg></button>
         </div>
         <div id="hint" class="floating"></div>
         <div id="tip" class="floating"></div>
@@ -238,7 +268,6 @@
       </div>
     </section>
 
-    <!-- правий інспектор: результат -->
     <aside id="insp" class="side">
       <div class="insp-h">Результат</div>
       <div class="scroll pad" id="inspBody"></div>
@@ -253,7 +282,9 @@
   </footer>
 </div>
 
-<!-- сторінка-файл (file://) не запускає модулі: підказуємо, як відкрити правильно -->
+<div id="modal" hidden></div>
+<div id="toasts" aria-live="polite"></div>
+
 <div id="needServer" hidden>
   <div class="ns-card">
     <b>Відкрийте Fruvia World Builder через локальний сервер</b>
@@ -263,6 +294,6 @@
   </div>
 </div>
 <script>if (location.protocol === 'file:') document.getElementById('needServer').hidden = false;</script>
-<script type="module" src="js/app.js?v=1.5"></script>
+<script type="module" src="js/app.js?v=2.0"></script>
 </body>
 </html>

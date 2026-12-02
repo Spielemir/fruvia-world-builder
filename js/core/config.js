@@ -1,12 +1,7 @@
-// Довідники: категорії будівель, дороги, покриття землі, стилі колій, розбір тегів OSM.
+export const STUDS_PER_M = 1 / 0.28;
+export const MAT = { smooth: 272, concrete: 816, pavement: 836, pebble: 864, rock: 896, metal: 1088, grass: 1280, leafy: 1284,
+              sand: 1296, mud: 1344, ground: 1360, asphalt: 1376 };
 
-// Fruvia World Builder — планова генерація: земля (вода, ліси, поля), дороги, залізниця
-// (колії, рейки, платформи, станції, переїзди) і будинки-куби, пофарбовані за типом.
-export const STUDS_PER_M = 1 / 0.28;   // офіційно 1 stud = 28 см
-export const MAT = { smooth: 272, concrete: 816, pavement: 836, pebble: 864, grass: 1280, leafy: 1284,
-              sand: 1296, mud: 1344, ground: 1360, asphalt: 1376 };   // Enum.Material
-
-// категорії будівель: назва, колір, важлива (не викидати генералізацією)
 export const CATS = {
   residential: { name: 'Житлові',          rgb: [163, 162, 165], important: false },
   shop:        { name: 'Магазини, бізнес', rgb: [245, 205, 48],  important: false },
@@ -44,7 +39,6 @@ export const LANDUSE_CAT = { residential: 'residential', commercial: 'shop', ret
 export const DEF_LEVELS = { residential: 4, shop: 2, police: 3, medical: 4, fire: 2, education: 3, government: 3,
                      religious: 2, transport: 2, industrial: 2, garage: 1, other: 2 };
 
-// дороги: [смуг за замовчуванням, тип]
 export const ROAD = {
   motorway: [4, 'major'], trunk: [4, 'major'], primary: [2, 'major'], secondary: [2, 'major'], tertiary: [2, 'major'],
   motorway_link: [1, 'major'], trunk_link: [1, 'major'], primary_link: [1, 'major'], secondary_link: [1, 'major'],
@@ -52,15 +46,14 @@ export const ROAD = {
   road: [2, 'minor'], service: [1, 'service'], track: [1, 'track'],
   pedestrian: [2, 'path'], footway: [1, 'path'], path: [1, 'path'], cycleway: [1, 'path'], steps: [1, 'path'], bridleway: [1, 'path'],
 };
-// дороги, які лишаються між зонами (з'єднують села й міста)
+
 export const CONNECTOR = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified',
   'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link']);
 export const UNPAVED = /^(unpaved|dirt|earth|ground|gravel|fine_gravel|compacted|grass|sand|mud|pebblestone|woodchips)$/;
 
-// залізниця: тип колії за тегами OSM
 export function railKind(t) {
   const r = t.railway;
-  if (r === 'rail') return t.service ? 'service' : 'main';   // service = siding / yard / spur / crossover
+  if (r === 'rail') return t.service ? 'service' : 'main';
   if (r === 'tram') return 'tram';
   if (/^(light_rail|subway|narrow_gauge|monorail|funicular|preserved)$/.test(r || '')) return 'light';
   if (r === 'disused' || r === 'abandoned') return 'disused';
@@ -74,7 +67,6 @@ export const RAIL_STYLE = {
   disused: { name: 'Покинуті колії',     rgb: [126, 120, 96] },
 };
 
-// покриття землі: код → [назва, колір, матеріал Terrain, матеріал Part]
 export const COVER = [
   null,
   ['Трава',    [106, 127, 63],  'Grass',      MAT.grass],
@@ -87,9 +79,10 @@ export const COVER = [
   ['Болото',   [86, 92, 60],    'Mud',        MAT.mud],
   ['Промзона', [130, 130, 128], 'Concrete',   MAT.concrete],
   ['Парк',     [96, 140, 70],   'Grass',      MAT.grass],
+  ['Скелі',    [118, 114, 108], 'Rock',       MAT.rock],
 ];
-export const COVER_ORDER = [1, 3, 9, 10, 2, 4, 8, 6, 5, 7];   // хто кого перекриває (вода — остання)
-export const WATER_W = { river: 14, canal: 9, stream: 3, ditch: 1.5, drain: 1.5 };   // ширина в метрах
+export const COVER_ORDER = [1, 3, 9, 10, 2, 4, 8, 6, 5, 7];
+export const WATER_W = { river: 14, canal: 9, stream: 3, ditch: 1.5, drain: 1.5 };
 
 export function tagCat(t) {
   if (AMENITY_CAT[t.amenity]) return AMENITY_CAT[t.amenity];
@@ -99,7 +92,7 @@ export function tagCat(t) {
   return null;
 }
 
-export function levels(t, cat, area) {   // поверхи: з тегів, а якщо нема — з типу й площі
+export function levels(t, cat, area) {
   let l = parseFloat(t['building:levels']);
   if (!(l > 0)) l = parseFloat(t.height) / 3;
   if (!(l > 0)) {
@@ -126,7 +119,7 @@ export function coverCode(t) {
   return 0;
 }
 
-export function hasWalk(t, kind, mode) {   // чи є тротуар
+export function hasWalk(t, kind, mode) {
   if (kind !== 'major' && kind !== 'minor') return false;
   if (mode === 'yes') return true;
   if (mode === 'no') return false;

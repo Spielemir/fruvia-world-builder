@@ -1,19 +1,16 @@
-// Завантаження даних OpenStreetMap з Overpass API: один запит на всі зони, сервери по черзі.
-// Лише якщо сервер прямо відповів, що спільний запит завеликий, качаємо зони по одній.
-import { AMENITY_CAT, ROAD, WATER_W } from '../core/config.js?v=1.5';
-import { unionBox } from '../core/osm.js?v=1.5';
-import { hashStr, IDB } from './cache.js?v=1.5';
+import { AMENITY_CAT, ROAD, WATER_W } from '../core/config.js?v=2.0';
+import { unionBox } from '../core/osm.js?v=2.0';
+import { hashStr, IDB } from './cache.js?v=2.0';
 
 export const SERVERS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
   'https://overpass.osm.jp/api/interpreter',
 ];
-export const NET = { wait: 200, stall: 60, pause: 20 };   // секунди: чекати відповідь, чекати нові дані, пауза перед другим колом
-export const OSM_V = 3;   // версія формату запиту: змінилась — старий кеш не підходить
+export const NET = { wait: 200, stall: 60, pause: 20 };
+export const OSM_V = 4;
 const MAX_AGE = 14 * 864e5;
 
-// --- запит: лише ті об'єкти й теги, які реально використовує генератор ---
 const re = list => `"^(${list.join('|')})$"`;
 const HIGHWAY = re(Object.keys(ROAD));
 const AMENITY = re([...Object.keys(AMENITY_CAT), 'parking']);
@@ -37,13 +34,29 @@ function zoneStatements(box) {
     `node["amenity"~${AMENITY}](${b});node["shop"](${b});node["office"](${b});` +
     `node["railway"~"^(station|halt|tram_stop|level_crossing|crossing)$"](${b});node["public_transport"="station"](${b});`;
 }
-function linkStatements(u) {   // між зонами: лише траси, магістральні колії й річки (вони з'єднують зони)
+
+function linkStatements(u, minor) {
   const b = bboxStr(u);
-  return `way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified)(_link)?$"](${b});` +
-    `way["railway"~"^(rail|light_rail|narrow_gauge)$"](${b});way["waterway"~"^(river|canal)$"](${b});`;
+  return `way["railway"~"^(rail|light_rail|narrow_gauge)$"][!"service"](${b});` +
+    `way["highway"~"^(motorway|trunk|primary|secondary${minor ? '|tertiary|unclassified' : ''})$"](${b});`;
 }
-const wrap = s => `[out:json][timeout:180];(${s});out geom qt;`;
-export const allQuery = (boxes, link) => wrap(boxes.map(zoneStatements).join('') + (link ? linkStatements(link) : ''));   // усі зони одним запитом
+const wrap = s => `[out:json][timeout:180];${s}`;
+const part = st => `(${st});out geom qt;out count;`;
+
+export function linkPairs(boxes) {
+  const lat0 = boxes.reduce((t, b) => t + (b.s + b.n) / 2, 0) / boxes.length, kx = Math.cos(lat0 * Math.PI / 180) * 111320, kz = 110574;
+  const c = boxes.map(b => [(b.w + b.e) / 2 * kx, (b.s + b.n) / 2 * kz]), r = boxes.map(b => Math.hypot((b.e - b.w) * kx, (b.n - b.s) * kz) / 2);
+  const gap = (i, j) => Math.max(0, Math.hypot(c[i][0] - c[j][0], c[i][1] - c[j][1]) - r[i] - r[j]);
+  const set = new Map(), add = (i, j) => { const k = Math.min(i, j) + ',' + Math.max(i, j); if (i !== j && !set.has(k)) set.set(k, [i, j]); };
+  for (let i = 0; i + 1 < boxes.length; i++) add(i, i + 1);
+  const inT = [0];
+  while (inT.length < boxes.length) {
+    let best = null;
+    for (const i of inT) for (let j = 0; j < boxes.length; j++) if (!inT.includes(j) && (!best || gap(i, j) < best[2])) best = [i, j, gap(i, j)];
+    inT.push(best[1]); add(best[0], best[1]);
+  }
+  return [...set.values()].map(([i, j]) => ({ box: unionBox([boxes[i], boxes[j]]), minor: gap(i, j) < 6000 }));
+}
 
 export function pause(sec, signal, tick) {
   return new Promise((res, rej) => {
@@ -58,7 +71,6 @@ export function pause(sec, signal, tick) {
   });
 }
 
-// один запит до одного сервера; heavy — сервер сам відповів, що запит завеликий
 export async function tryServer(url, q, signal, progress, net) {
   const host = new URL(url).host, ctrl = new AbortController(), stop = () => ctrl.abort();
   let timer = 0, why = '';
@@ -70,7 +82,7 @@ export async function tryServer(url, q, signal, progress, net) {
     const r = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: q }), signal: ctrl.signal });
     if (!r.ok) return { err: 'HTTP ' + r.status + ({ 429: ' — забагато запитів', 406: ' — запит відхилено', 504: ' — перевантажений' }[r.status] || '') };
     let text;
-    if (r.body && r.body.getReader) {   // читаємо частинами, щоб показувати, скільки вже завантажено
+    if (r.body && r.body.getReader) {
       const reader = r.body.getReader(), chunks = [];
       let got = 0, shown = 0;
       for (;;) {
@@ -96,9 +108,9 @@ export async function tryServer(url, q, signal, progress, net) {
   } finally { clearTimeout(timer); signal.removeEventListener('abort', stop); }
 }
 
-export const NET_STATE = { good: null };   // сервер, що відповів останнім, — з нього й починаємо
+export const NET_STATE = { good: null };
 
-async function fetchQuery(q, signal, progress, net) {   // сервери по черзі; якщо всі відмовили — пауза й друге коло
+async function fetchQuery(q, signal, progress, net) {
   const order = NET_STATE.good ? [NET_STATE.good, ...SERVERS.filter(s => s !== NET_STATE.good)] : SERVERS;
   let lastErr = 'немає відповіді';
   for (let round = 0; round < 2; round++) {
@@ -114,59 +126,48 @@ async function fetchQuery(q, signal, progress, net) {   // сервери по �
   throw new Error('сервери Overpass не відповідають (' + lastErr + ')');
 }
 
-async function fromCache(q, force) {
-  const hit = force ? null : await IDB.get('osm', hashStr(q));
-  return hit && hit.v === OSM_V && Date.now() - hit.time < MAX_AGE ? hit : null;
-}
-
-// Дані для зон: об'єкти OSM без повторів і відомості для кешу.
 export async function fetchOSM(boxes, { signal, progress = () => { }, force = false, cacheOnly = false, net = NET }) {
   net = Object.assign({}, NET, net);
-  const link = boxes.length > 1 ? unionBox(boxes) : null;
-  const all = allQuery(boxes, link);
-  const got = [];
-  let fresh = 0;
-  const save = (q, text, json) => {
-    const hit = { v: OSM_V, time: Date.now(), text };
-    IDB.put('osm', hashStr(q), hit);
-    got.push({ q, text, json, time: hit.time });
-    fresh++;
-  };
+  const parts = [...boxes.map(b => ({ st: zoneStatements(b), name: 'зона' })),
+                 ...(boxes.length > 1 ? linkPairs(boxes) : []).map(p => ({ st: linkStatements(p.box, p.minor), name: 'проміжок' }))];
+  for (const p of parts) p.key = hashStr(OSM_V + ':' + p.st);
+  await Promise.all(parts.map(async p => {
+    const h = force ? null : await IDB.get('osm', p.key);
+    if (h && h.v === OSM_V && Date.now() - h.time < MAX_AGE && typeof h.text === 'string') p.hit = h;
+  }));
+  const miss = parts.filter(p => !p.hit);
+  if (miss.length && cacheOnly) return { miss: true };
 
-  // 1) зазвичай — один запит на все
-  let hit = await fromCache(all, force);
-  if (hit && typeof hit.text === 'string') got.push({ q: all, text: hit.text, json: JSON.parse(hit.text), time: hit.time });
-  else if (!hit || !hit.split) {
-    if (cacheOnly) return { miss: true };
+  let fresh = 0, done = 0;
+  const total = miss.length;
+  const run = async batch => {
+    let r;
     try {
-      const r = await fetchQuery(all, signal, progress, net);
-      save(all, r.text, r.json);
+      r = await fetchQuery(wrap(batch.map(p => part(p.st)).join('')), signal,
+        q => progress(Object.assign(total > 1 && batch.length < total ? { part: done + 1, of: total } : {}, q)), net);
     } catch (e) {
       if (!e.heavy) throw e;
-      if (boxes.length < 2) throw new Error('зона завелика для сервера Overpass — зменште її або поділіть на кілька зон');
-      IDB.put('osm', hashStr(all), { v: OSM_V, time: Date.now(), split: true });   // наступного разу — одразу по зонах
-      hit = { split: true };
+      if (batch.length > 1) { const h = Math.ceil(batch.length / 2); await run(batch.slice(0, h)); await run(batch.slice(h)); return; }
+      throw new Error(batch[0].name === 'зона' ? 'зона завелика для сервера Overpass — зменште її або поділіть на кілька'
+        : 'зони надто далеко одна від одної — сервер не встигає знайти колії й дороги між ними');
     }
-  }
-
-  // 2) спільний запит завеликий — зони по одній
-  if (hit && hit.split) {
-    const parts = [...boxes.map(b => wrap(zoneStatements(b))), ...(link ? [wrap(linkStatements(link))] : [])];
-    for (let i = 0; i < parts.length; i++) {
-      const h = await fromCache(parts[i], force);
-      if (h && typeof h.text === 'string') { got.push({ q: parts[i], text: h.text, json: JSON.parse(h.text), time: h.time }); continue; }
-      if (cacheOnly) return { miss: true };
-      const r = await fetchQuery(parts[i], signal, p => progress(Object.assign({ part: i + 1, of: parts.length }, p)), net)
-        .catch(e => { throw e.heavy ? new Error(`зона ${i + 1} завелика для сервера Overpass — зменште її або поділіть на кілька`) : e; });
-      save(parts[i], r.text, r.json);
-    }
-  }
+    const segs = batch.map(() => []);
+    let k = 0;
+    for (const el of r.json.elements || []) { if (el.type === 'count') k++; else if (k < segs.length) segs[k].push(el); }
+    const time = Date.now();
+    batch.forEach((p, i) => {
+      p.hit = { v: OSM_V, time, text: JSON.stringify({ elements: segs[i] }) };
+      IDB.put('osm', p.key, p.hit);
+      fresh++; done++;
+    });
+  };
+  if (miss.length) await run(miss);
 
   const seen = new Set(), elements = [];
-  for (const g of got) for (const el of g.json.elements || []) {   // об'єкти на межі зон приходять двічі
+  for (const p of parts) for (const el of JSON.parse(p.hit.text).elements || []) {
     const k = el.type + el.id;
     if (!seen.has(k)) { seen.add(k); elements.push(el); }
   }
-  return { elements, keys: got.map(g => hashStr(g.q) + '.' + g.time), mb: got.reduce((t, g) => t + g.text.length, 0) / 1048576,
-           oldest: Math.min(...got.map(g => g.time)), fresh, total: got.length };
+  return { elements, keys: parts.map(p => p.key + '.' + p.hit.time), mb: parts.reduce((t, p) => t + p.hit.text.length, 0) / 1048576,
+           oldest: Math.min(...parts.map(p => p.hit.time)), fresh, total: parts.length, got: total };
 }

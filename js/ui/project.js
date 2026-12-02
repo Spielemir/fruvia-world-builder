@@ -1,14 +1,13 @@
-// Поточний проєкт: збереження в браузері, відкриття.
-import { IDB } from '../engine/cache.js?v=1.5';
-import { applyWorld, resetWorld, world } from './data.js?v=1.5';
-import { $, fmtTime, status, uid } from './dom.js?v=1.5';
-import { resetHistory } from './history.js?v=1.5';
-import { hideHome } from './hub.js?v=1.5';
-import { renderInspector } from './inspector.js?v=1.5';
-import { map } from './map.js?v=1.5';
-import { applyOpts, readOpts, updateScaleInfo } from './settings.js?v=1.5';
-import { showTab } from './tabs.js?v=1.5';
-import { redrawAll, resetSel } from './zones.js?v=1.5';
+import { IDB } from '../engine/cache.js?v=2.0';
+import { applyWorld, resetWorld, world } from './data.js?v=2.0';
+import { $, fmtTime, status, uid } from './dom.js?v=2.0';
+import { resetHistory } from './history.js?v=2.0';
+import { hideHome } from './hub.js?v=2.0';
+import { renderInspector } from './inspector.js?v=2.0';
+import { map } from './map.js?v=2.0';
+import { applyOpts, readOpts, reliefUi, updateScaleInfo } from './settings.js?v=2.0';
+import { showTab } from './tabs.js?v=2.0';
+import { redrawAll, resetSel } from './zones.js?v=2.0';
 
 export const newProject = name => ({ version: 5, id: uid(), name: name || 'Новий проєкт', zones: [], pins: [], opts: null, view: null,
                               created: Date.now(), updated: Date.now() });
@@ -24,7 +23,7 @@ export const store = {
   },
   remove(id) { localStorage.removeItem('rmb_p_' + id); this.setIndex(this.index().filter(e => e.id !== id)); },
 };
-try {   // перенесення проєкту з першої версії
+try {
   const old = localStorage.getItem('rmb_project');
   if (old) { const p = Object.assign(newProject(), JSON.parse(old)); p.id = p.id || uid(); store.put(p); localStorage.removeItem('rmb_project'); }
 } catch (e) { }
@@ -39,7 +38,7 @@ export function save(thumb) {
   project.view = { c: map.getCenter(), z: map.getZoom() };
   project.updated = Date.now();
   try { store.put(project, thumb); $('saveState').textContent = 'Збережено о ' + fmtTime(project.updated); }
-  catch (e) { $('saveState').textContent = ''; status('Сховище браузера заповнене — збережіть проєкт у .json.', 'err'); }
+  catch (e) { $('saveState').textContent = ''; status('Сховище браузера заповнене. Збережіть проєкт у .json.', 'err'); }
 }
 
 export function loadProject(p) {
@@ -48,6 +47,7 @@ export function loadProject(p) {
   projectOpen = true;
   $('projName').value = project.name || '';
   if (project.opts) applyOpts(project.opts);
+  reliefUi();
   resetWorld();
   resetSel();
   redrawAll();
@@ -60,6 +60,6 @@ export function loadProject(p) {
   $('saveState').textContent = project.updated ? 'Збережено о ' + fmtTime(project.updated) : '';
   status(project.zones.length ? 'Проєкт відкрито. Натисніть «Зібрати» (B), щоб згенерувати мапу.' : 'Новий проєкт. Знайдіть місто й виділіть першу зону.');
   showTab('map');
-  const id = project.id;   // остання компіляція цього проєкту — показуємо одразу, без збирання
-  IDB.get('world', id).then(w => { if (w && w.v === 6 && project.id === id && !world) applyWorld(w, true); });
+  const id = project.id;
+  IDB.get('world', id).then(w => { if (w && w.v === 7 && project.id === id && !world) applyWorld(w, true); });
 }

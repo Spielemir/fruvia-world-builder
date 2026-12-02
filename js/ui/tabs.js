@@ -1,9 +1,8 @@
-// Вкладки Карта / План / 3D.
-import { $ } from './dom.js?v=1.5';
-import { map } from './map.js?v=1.5';
-import { cv, paint, resizeCanvas } from './plan.js?v=1.5';
-import { showHint } from './tools.js?v=1.5';
-import { cur3d, fly, render3D } from './viewer3d.js?v=1.5';
+import { $ } from './dom.js?v=2.0';
+import { map } from './map.js?v=2.0';
+import { cv, paint, resizeCanvas } from './plan.js?v=2.0';
+import { showHint } from './tools.js?v=2.0';
+import { cur3d, fly, render3D } from './viewer3d.js?v=2.0';
 
 export function showTab(t) {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
@@ -19,7 +18,7 @@ export function showTab(t) {
   showHint();
   if (t === 'prev') { resizeCanvas(); paint(); }
   if (t === 'v3d') {
-    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // щоб пробіл не «натискав» кнопку
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     render3D();
   }
 }

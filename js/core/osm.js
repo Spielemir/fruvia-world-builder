@@ -1,6 +1,5 @@
-// Крок 1: дані Overpass → метри, категорії, дороги, колії, станції.
-import { BUILDING_CAT, CATS, coverCode, LANDUSE_CAT, levels, railKind, ROAD, tagCat, WATER_W } from './config.js?v=1.5';
-import { bounds, Grid, inRect, inRings, obb, rectBox, stitch } from './geometry.js?v=1.5';
+import { BUILDING_CAT, CATS, coverCode, LANDUSE_CAT, levels, railKind, ROAD, tagCat, WATER_W } from './config.js?v=2.0';
+import { bounds, Grid, inRect, inRings, obb, rectBox, stitch } from './geometry.js?v=2.0';
 
 export function unionBox(boxes) {
   return { s: Math.min(...boxes.map(b => b.s)), w: Math.min(...boxes.map(b => b.w)),
@@ -11,7 +10,7 @@ export function prepareOSM(json, boxes) {
   const u = unionBox(boxes);
   const lat0 = (u.s + u.n) / 2, lon0 = (u.w + u.e) / 2;
   const kx = Math.cos(lat0 * Math.PI / 180) * 111320, kz = 110574;
-  const P = g => [(g.lon - lon0) * kx, -(g.lat - lat0) * kz];   // x — схід, z — південь (у Roblox північ = −Z)
+  const P = g => [(g.lon - lon0) * kx, -(g.lat - lat0) * kz];
   const D = { lat0, lon0, kx, kz, boxes, roads: [], rails: [], waterLines: [], covers: [], classAreas: [], B: [], pois: [],
               stations: [], crossings: [], platforms: [] };
   const blds = [];
@@ -20,7 +19,7 @@ export function prepareOSM(json, boxes) {
     const t = el.tags || {};
     if (el.type === 'node') {
       const p = P(el), c = tagCat(t);
-      if (c) D.pois.push({ x: p[0], z: p[1], cat: c, name: t.name });   // для типу будівлі
+      if (c) D.pois.push({ x: p[0], z: p[1], cat: c, name: t.name });
       if (/^(station|halt|tram_stop)$/.test(t.railway || '') || (t.public_transport === 'station' && (t.train === 'yes' || t.railway)))
         D.stations.push({ p, name: t.name || '', halt: t.railway === 'halt', tram: t.railway === 'tram_stop' });
       if (t.railway === 'level_crossing' || t.railway === 'crossing') D.crossings.push({ p, ped: t.railway === 'crossing' });
@@ -67,7 +66,6 @@ export function prepareOSM(json, boxes) {
     if (c) D.classAreas.push({ rings, cat: c, prio: t.landuse ? 1 : 2, box });
   }
 
-  // будівлі: прямокутник, категорія, поверховість
   const grid = new Grid(50);
   for (const b of blds) {
     const r = obb(b.pts);
@@ -76,7 +74,7 @@ export function prepareOSM(json, boxes) {
     D.B.push(o);
     grid.add(o, rectBox(r));
   }
-  for (const p of D.pois) {   // точка (поліція, магазин…) → будівля, у якій вона стоїть
+  for (const p of D.pois) {
     let best = null;
     for (const o of grid.query([p.x, p.z, p.x, p.z]))
       if (inRect(p.x, p.z, o.r) && (!best || o.area < best.area)) best = o;
@@ -87,11 +85,11 @@ export function prepareOSM(json, boxes) {
   for (const o of D.B) {
     const imp = o.pois.find(p => CATS[p.cat].important);
     let cat = tagCat(o.t) || (imp && imp.cat) || BUILDING_CAT[o.t.building] || (o.pois[0] && o.pois[0].cat);
-    if (!cat) {   // будівля без типу → дивимось, на чиїй території стоїть
+    if (!cat) {
       let best = null;
       for (const a of agrid.query([o.r.cx, o.r.cz, o.r.cx, o.r.cz]))
         if ((!best || a.prio > best.prio) && inRings(o.r.cx, o.r.cz, a.rings)) best = a;
-      cat = best ? best.cat : o.area < 300 ? 'residential' : 'other';   // невеличка будівля без типу — найчастіше хата
+      cat = best ? best.cat : o.area < 300 ? 'residential' : 'other';
     }
     o.cat = cat;
     if (!o.name) { const p = o.pois.find(p => p.name && p.cat === cat); if (p) o.name = p.name; }

@@ -1,10 +1,8 @@
-// 3D-перегляд і політ над мапою (three.js).
-import { compiling, world } from './data.js?v=1.5';
-import { $, escH, icon } from './dom.js?v=1.5';
-import { homeOpen } from './hub.js?v=1.5';
-import { dpr, groundImage, vcache } from './plan.js?v=1.5';
+import { compiling, world } from './data.js?v=2.0';
+import { $, escH, icon } from './dom.js?v=2.0';
+import { homeOpen } from './hub.js?v=2.0';
+import { dpr, groundImage, heightAt, vcache } from './plan.js?v=2.0';
 
-// three.js вантажимо на вимогу з кількох CDN; камеру й політ рахуємо самі
 export let threeP = null;
 export function loadThree() {
   if (window.THREE3D) return Promise.resolve(window.THREE3D);
@@ -20,7 +18,6 @@ export function loadThree() {
   })();
   return threeP;
 }
-setTimeout(() => loadThree().catch(() => { }), 1500);
 
 export const FOV = 60;
 export const cur3d = { visible: false, ready: false, builtFor: null, dirty: true, group: null, res: [], size: '' };
@@ -28,33 +25,49 @@ export const fly = { x: 0, y: 600, z: 600, yaw: 0, pitch: -0.78, v: [0, 0, 0], k
 export const LIN = new Float32Array(256).map((_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
 export const fwd = () => { const cp = Math.cos(fly.pitch); return [-Math.sin(fly.yaw) * cp, Math.sin(fly.pitch), -Math.cos(fly.yaw) * cp]; };
 export const right = () => [Math.cos(fly.yaw), 0, -Math.sin(fly.yaw)];
-export const flySpeed = () => Math.min(Math.max(fly.y * 1.2, 30), fly.ext * 0.8);   // studs/с: що вище летимо — то швидше
+export const flySpeed = () => Math.min(Math.max(fly.y * 1.2, 30), fly.ext * 0.8);
 
-export function rayAt(nx, ny) {   // напрям променя через точку екрана (nx, ny від -1 до 1)
+export function rayAt(nx, ny) {
   const f = fwd(), r = right(), u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
   const el = cur3d.renderer.domElement, asp = el.clientWidth / Math.max(1, el.clientHeight), t = Math.tan(FOV * Math.PI / 360);
   const d = [0, 1, 2].map(i => f[i] + r[i] * nx * t * asp + u[i] * ny * t), L = Math.hypot(d[0], d[1], d[2]);
   return d.map(v => v / L);
 }
-export function groundHit(d) {   // де промінь від камери перетинає землю (y = 0)
+export function groundHit(d) {
+  const w = cur3d.builtFor;
+  if (w && w.HT) {
+    const above = t => fly.y + d[1] * t - heightAt(w, fly.x + d[0] * t, fly.z + d[2] * t);
+    const far = fly.ext * 4, n = 240;
+    let t0 = 0;
+    for (let k = 1; k <= n; k++) {
+      const t1 = far * (k / n) ** 2;
+      if (above(t1) <= 0) {
+        let a = t0, b = t1;
+        for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (above(m) > 0) a = m; else b = m; }
+        return { t: b, x: fly.x + d[0] * b, z: fly.z + d[2] * b };
+      }
+      t0 = t1;
+    }
+    return null;
+  }
   if (d[1] > -1e-4) return null;
   const t = -fly.y / d[1];
   return { t, x: fly.x + d[0] * t, z: fly.z + d[2] * t };
 }
 export function clampFly() {
   const e = fly.ext * 2;
-  fly.y = Math.min(Math.max(fly.y, 1.5), fly.ext * 3);
+  fly.y = Math.min(Math.max(fly.y, heightAt(cur3d.builtFor, fly.x, fly.z) + 1.5), fly.ext * 3);
   fly.x = Math.max(-e, Math.min(e, fly.x));
   fly.z = Math.max(-e, Math.min(e, fly.z));
 }
 export function flyTo(to) { fly.anim = { from: { x: fly.x, y: fly.y, z: fly.z, yaw: fly.yaw, pitch: fly.pitch }, to, t: 0 }; fly.v = [0, 0, 0]; cur3d.dirty = true; }
-export function overview(animate) {   // уся мапа з півдня під кутом 45°
+export function overview(animate) {
   const e = fly.ext, to = { x: 0, y: e * 0.62, z: e * 0.62, yaw: 0, pitch: -Math.PI / 4 };
   if (animate) flyTo(to); else { Object.assign(fly, to); fly.v = [0, 0, 0]; fly.anim = null; }
   cur3d.dirty = true;
 }
 
-export function stepFly(dt) {   // true — камера рухалась
+export function stepFly(dt) {
   if (fly.anim) {
     const A = fly.anim;
     A.t = Math.min(1, A.t + dt / 0.7);
@@ -76,7 +89,7 @@ export function stepFly(dt) {   // true — камера рухалась
   if (K.has('KeyE') || K.has('Space')) m[1] += 1;
   if (K.has('KeyQ') || K.has('KeyC')) m[1] -= 1;
   const L = Math.hypot(m[0], m[1], m[2]), speed = flySpeed() * (K.has('ShiftLeft') || K.has('ShiftRight') ? 4 : 1);
-  const a = 1 - Math.exp(-dt * 8);   // плавний розгін і гальмування
+  const a = 1 - Math.exp(-dt * 8);
   for (let i = 0; i < 3; i++) fly.v[i] += ((L ? m[i] / L * speed : 0) - fly.v[i]) * a;
   if (!L && Math.hypot(fly.v[0], fly.v[1], fly.v[2]) < speed * 0.003) { fly.v = [0, 0, 0]; return false; }
   fly.x += fly.v[0] * dt; fly.y += fly.v[1] * dt; fly.z += fly.v[2] * dt;
@@ -84,7 +97,7 @@ export function stepFly(dt) {   // true — камера рухалась
   return true;
 }
 
-export function msg3d(text) {   // повідомлення замість сцени (або сховати, якщо text порожній)
+export function msg3d(text) {
   let m = $('v3dMsg');
   if (!m) { m = document.createElement('div'); m.id = 'v3dMsg'; m.className = 'msg'; $('v3d').appendChild(m); }
   m.innerHTML = text;
@@ -93,7 +106,7 @@ export function msg3d(text) {   // повідомлення замість сц�
 }
 
 export async function render3D() {
-  if (!world) { msg3d(compiling ? 'Компіляція світу…' : 'Мапу ще не зібрано — натисніть «Зібрати» (B).'); return; }
+  if (!world) { msg3d(compiling ? 'Компіляція світу…' : 'Мапу ще не зібрано. Натисніть «Зібрати» (B).'); return; }
   if (!window.THREE3D) {
     msg3d('Завантаження 3D-рушія…');
     try { await loadThree(); }
@@ -117,12 +130,12 @@ export function init3D(THREE) {
   box.appendChild(renderer.domElement);
   box.insertAdjacentHTML('beforeend',
     '<div class="floating hud3d" id="hudTop"><span id="hudInfo"></span><button class="ghost" id="btnOverview" title="Уся мапа (F)">' + icon('target', 'sm') + 'Уся мапа</button></div>' +
-    '<div class="floating hud3d" id="hudHelp"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> політ · <kbd>Q</kbd>/<kbd>E</kbd> вниз/вгору · ' +
-    '<kbd>Shift</kbd> швидше · ЛКМ — орбіта · ПКМ — огляд · <kbd>Shift</kbd>+ЛКМ — зсув · колесо — до курсора · подвійний клік — переліт · <kbd>F</kbd> уся мапа</div>');
+    '<div class="floating hud3d" id="hudHelp"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> політ, <kbd>Q</kbd> <kbd>E</kbd> вниз і вгору, <kbd>Shift</kbd> швидше<br>' +
+    'ЛКМ обертає, ПКМ роззирається, <kbd>Shift</kbd>+ЛКМ зсуває, колесо наближає, <kbd>F</kbd> показує всю мапу</div>');
   $('btnOverview').onclick = () => overview(true);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x12151a);
-  scene.fog = new THREE.Fog(0x12151a, 1e5, 2e5);
+  scene.background = new THREE.Color(0x1b2024);
+  scene.fog = new THREE.Fog(0x1b2024, 1e5, 2e5);
   scene.add(new THREE.HemisphereLight(0xdbeafe, 0x334155, 1.5));
   const sun = new THREE.DirectionalLight(0xffffff, 1.6);
   sun.position.set(0.6, 1, 0.4);
@@ -146,13 +159,13 @@ export function init3D(THREE) {
       cur3d.dirty = true;
     }
     if (stepFly(dt)) cur3d.dirty = true;
-    if (!cur3d.dirty) return;   // нічого не змінилось — не малюємо (менше навантаження на відеокарту)
+    if (!cur3d.dirty) return;
     cur3d.dirty = false;
     const f = fwd();
     camera.position.set(fly.x, fly.y, fly.z);
     camera.lookAt(fly.x + f[0], fly.y + f[1], fly.z + f[2]);
     renderer.render(scene, camera);
-    $('hudInfo').textContent = `Висота ${Math.round(fly.y)} studs · ${Math.round(flySpeed())} studs/с`;
+    $('hudInfo').textContent = `Висота ${Math.round(fly.y)} studs, ${Math.round(flySpeed())} studs/с`;
   };
   requestAnimationFrame(loop);
 }
@@ -164,23 +177,46 @@ export function setWorld3D(THREE, w) {
   const g = new THREE.Group(), res = [], ext = Math.max(w.ext[0], w.ext[1]);
   const base = new THREE.Mesh(new THREE.PlaneGeometry(ext * 12, ext * 12), new THREE.MeshLambertMaterial({ color: 0x1a1e24 }));
   base.rotation.x = -Math.PI / 2;
-  base.position.set(0, -2.2, 0);
+  let hmin = 0;
+  if (w.HT) { hmin = Infinity; for (let i = 0; i < w.HT.length; i += 5) if (w.HT[i] < hmin) hmin = w.HT[i]; }
+  base.position.set(0, hmin - 8, 0);
   g.add(base);
   res.push(base.geometry, base.material);
-  if (w.ground === 'terrain') {   // земля Terrain — одна площина з текстурою (не більше 4096 px)
-    const img = groundImage(w), G = w.G, k = vcache(w).step * G.c, gw = img.width * k, gh = img.height * k;
+  if (w.ground === 'terrain') {
+    const img = groundImage(w, !!w.HT), G = w.G, k = vcache(w).step * G.c, gw = img.width * k, gh = img.height * k;
     const tex = new THREE.CanvasTexture(img);
     tex.magFilter = THREE.NearestFilter;
     tex.colorSpace = THREE.SRGBColorSpace;
     const caps = cur3d.renderer.capabilities;
     if (caps && caps.getMaxAnisotropy) tex.anisotropy = Math.min(8, caps.getMaxAnisotropy());
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(gw, gh), new THREE.MeshLambertMaterial({ map: tex }));
-    plane.rotation.x = -Math.PI / 2;
-    plane.position.set(G.X0 + gw / 2, -0.05, G.Z0 + gh / 2);
+    let plane;
+    if (w.HT) {
+      const nx = Math.max(1, Math.min(512, G.W - 1)), nz = Math.max(1, Math.min(512, G.H - 1));
+      const pos = new Float32Array((nx + 1) * (nz + 1) * 3), uv = new Float32Array((nx + 1) * (nz + 1) * 2), idx = new Uint32Array(nx * nz * 6);
+      for (let j = 0, v = 0; j <= nz; j++) for (let i = 0; i <= nx; i++, v++) {
+        const x = G.X0 + G.c * (0.5 + (G.W - 1) * i / nx), z = G.Z0 + G.c * (0.5 + (G.H - 1) * j / nz);
+        pos[v * 3] = x; pos[v * 3 + 1] = heightAt(w, x, z) - 0.05; pos[v * 3 + 2] = z;
+        uv[v * 2] = (x - G.X0) / gw; uv[v * 2 + 1] = 1 - (z - G.Z0) / gh;
+      }
+      for (let j = 0, t = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+        const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
+        idx.set([a, c, b, b, c, d], t); t += 6;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      geo.setIndex(new THREE.BufferAttribute(idx, 1));
+      geo.computeVertexNormals();
+      plane = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex }));
+    } else {
+      plane = new THREE.Mesh(new THREE.PlaneGeometry(gw, gh), new THREE.MeshLambertMaterial({ map: tex }));
+      plane.rotation.x = -Math.PI / 2;
+      plane.position.set(G.X0 + gw / 2, -0.05, G.Z0 + gh / 2);
+    }
     g.add(plane);
     res.push(tex, plane.geometry, plane.material);
   }
-  // деталі — InstancedMesh по тайлах: відеокарта не малює те, що поза кадром
+
   const mat = new THREE.MeshLambertMaterial(), geoB = new THREE.BoxGeometry(1, 1, 1), geoC = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
   res.push(mat, geoB, geoC);
   const n = Math.max(1, Math.min(10, Math.ceil(ext / 1200))), T = ext / n;
@@ -207,14 +243,14 @@ export function setWorld3D(THREE, w) {
       res.push(m);
     }
   };
-  inst(geoB, w.B, 8, w.BC, (M, o, a, j) => {   // брусок: поворот навколо Y + розмір + позиція
-    const sx = a[j + 3], sy = a[j + 4], sz = a[j + 5], ux = a[j + 6], uz = a[j + 7];
-    M[o] = ux * sx; M[o + 1] = 0; M[o + 2] = uz * sx; M[o + 3] = 0;
-    M[o + 4] = 0; M[o + 5] = sy; M[o + 6] = 0; M[o + 7] = 0;
+  inst(geoB, w.B, 9, w.BC, (M, o, a, j) => {
+    const sx = a[j + 3], sy = a[j + 4], sz = a[j + 5], ux = a[j + 6], uz = a[j + 7], sp = a[j + 8], cp = Math.sqrt(1 - sp * sp);
+    M[o] = ux * cp * sx; M[o + 1] = sp * sx; M[o + 2] = uz * cp * sx; M[o + 3] = 0;
+    M[o + 4] = -ux * sp * sy; M[o + 5] = cp * sy; M[o + 6] = -uz * sp * sy; M[o + 7] = 0;
     M[o + 8] = -uz * sz; M[o + 9] = 0; M[o + 10] = ux * sz; M[o + 11] = 0;
     M[o + 12] = a[j]; M[o + 13] = a[j + 1]; M[o + 14] = a[j + 2]; M[o + 15] = 1;
   });
-  inst(geoC, w.C, 5, w.CC, (M, o, a, j) => {   // циліндр віссю вгору: діаметр, висота
+  inst(geoC, w.C, 5, w.CC, (M, o, a, j) => {
     M.fill(0, o, o + 16);
     M[o] = a[j + 4]; M[o + 5] = a[j + 3]; M[o + 10] = a[j + 4];
     M[o + 12] = a[j]; M[o + 13] = a[j + 1]; M[o + 14] = a[j + 2]; M[o + 15] = 1;
@@ -230,13 +266,13 @@ export function setWorld3D(THREE, w) {
   if (newSize) overview(false);
 }
 
-export function input3D(el) {   // миша й клавіатура для польоту
+export function input3D(el) {
   el.addEventListener('contextmenu', e => e.preventDefault());
   el.addEventListener('mousedown', e => {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     const mode = e.button === 2 ? 'look' : e.button === 1 || e.shiftKey ? 'pan' : 'orbit';
     const d = { mode, x: e.clientX, y: e.clientY };
-    if (mode !== 'look') {   // точка, навколо якої крутимось: земля в центрі кадру
+    if (mode !== 'look') {
       const f = fwd(), h = groundHit(f);
       d.dist = h ? Math.min(h.t, fly.ext * 2) : Math.max(fly.y, 100) * 1.5;
       d.pivot = [fly.x + f[0] * d.dist, fly.y + f[1] * d.dist, fly.z + f[2] * d.dist];
@@ -259,7 +295,7 @@ export function input3D(el) {   // миша й клавіатура для по�
       fly.pitch = Math.max(-1.55, Math.min(-0.04, fly.pitch - dy * 0.005));
       const f = fwd();
       fly.x = d.pivot[0] - f[0] * d.dist; fly.y = d.pivot[1] - f[1] * d.dist; fly.z = d.pivot[2] - f[2] * d.dist;
-    } else {   // зсув: земля «їде» за мишею
+    } else {
       const k = d.dist * 2 * Math.tan(FOV * Math.PI / 360) / Math.max(1, el.clientHeight), r = right();
       fly.x += (-r[0] * dx - Math.sin(fly.yaw) * dy) * k;
       fly.z += (-r[2] * dx - Math.cos(fly.yaw) * dy) * k;
@@ -268,7 +304,7 @@ export function input3D(el) {   // миша й клавіатура для по�
     cur3d.dirty = true;
   });
   const ndc = e => { const rc = el.getBoundingClientRect(); return [(e.clientX - rc.left) / rc.width * 2 - 1, 1 - (e.clientY - rc.top) / rc.height * 2]; };
-  el.addEventListener('wheel', e => {   // наближення до точки під курсором
+  el.addEventListener('wheel', e => {
     e.preventDefault();
     const d = rayAt(...ndc(e)), h = groundHit(d), dist = h ? Math.min(h.t, fly.ext * 3) : Math.max(fly.y, 60) * 2;
     const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY, amt = Math.max(-3, Math.min(3, dy / 100));
@@ -278,11 +314,12 @@ export function input3D(el) {   // миша й клавіатура для по�
     clampFly();
     cur3d.dirty = true;
   }, { passive: false });
-  el.addEventListener('dblclick', e => {   // переліт до точки
+  el.addEventListener('dblclick', e => {
     const h = groundHit(rayAt(...ndc(e)));
     if (!h) return;
     const f = fwd(), D = Math.max(40, Math.min(h.t * 0.35, fly.ext));
-    flyTo({ x: h.x - f[0] * D, y: Math.max(6, -f[1] * D), z: h.z - f[2] * D, yaw: fly.yaw, pitch: fly.pitch });
+    const gy = heightAt(cur3d.builtFor, h.x, h.z);
+    flyTo({ x: h.x - f[0] * D, y: gy + Math.max(6, -f[1] * D), z: h.z - f[2] * D, yaw: fly.yaw, pitch: fly.pitch });
   });
 }
 export const FLY_KEYS = /^(Key[WASDQEC]|Space|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/;

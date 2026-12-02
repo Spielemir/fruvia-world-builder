@@ -1,17 +1,15 @@
-// Інструменти малювання й гарячі клавіші.
-import { build } from './data.js?v=1.5';
-import { $ } from './dom.js?v=1.5';
-import { undo } from './history.js?v=1.5';
-import { homeOpen } from './hub.js?v=1.5';
-import { map } from './map.js?v=1.5';
-import { project, projectOpen, save } from './project.js?v=1.5';
-import { changed } from './settings.js?v=1.5';
-import { showTab } from './tabs.js?v=1.5';
-import { addPin, addZone, rectPts, removeZone, sel, select } from './zones.js?v=1.5';
+import { build } from './data.js?v=2.0';
+import { $ } from './dom.js?v=2.0';
+import { undo } from './history.js?v=2.0';
+import { homeOpen } from './hub.js?v=2.0';
+import { map } from './map.js?v=2.0';
+import { project, projectOpen, save } from './project.js?v=2.0';
+import { changed } from './settings.js?v=2.0';
+import { showTab } from './tabs.js?v=2.0';
+import { addPin, addZone, rectPts, removeZone, sel, select } from './zones.js?v=2.0';
 
-export let mode = 'none', draft = null;   // поточний інструмент і недомальована фігура
+export let mode = 'none', draft = null;
 
-// ---------- інструменти малювання ----------
 export const DRAFT = { color: '#d6a23a', weight: 2, dashArray: '5 4', fillOpacity: 0.08 };
 export function setMode(m) {
   cancelDraft();
@@ -25,14 +23,14 @@ export function setMode(m) {
 }
 export function showHint() {
   const H = {
-    rect: 'Клікніть перший кут, потім протилежний · <b>Esc</b> — скасувати',
-    poly: 'Ставте вершини кліками · завершити: клік по першій точці, подвійний клік або <b>Enter</b> · <b>Backspace</b> — крок назад',
+    rect: 'Клікніть перший кут, потім протилежний. <b>Esc</b> скасовує',
+    poly: 'Ставте вершини кліками. Завершити: клік по першій точці, подвійний клік або <b>Enter</b>. <b>Backspace</b> прибирає останню',
     pin: 'Клікніть об\'єкт, який обов\'язково має бути на мапі',
   };
   let txt = H[mode] || '';
-  if (!txt && sel) txt = 'Тягніть вершини · точка на ребрі — нова вершина · ПКМ по вершині — видалити · <b>Delete</b> — видалити зону';
+  if (!txt && sel) txt = 'Тягніть вершини. Точка на ребрі додає вершину, ПКМ по вершині прибирає її. <b>Delete</b> видаляє зону';
   if (!txt && projectOpen && !project.zones.length && $('map').style.display !== 'none')
-    txt = 'Знайдіть місто в пошуку, потім виділіть ділянку: <b>R</b> — рамка, <b>P</b> — контур';
+    txt = 'Знайдіть місто в пошуку й виділіть ділянку: рамкою (<b>R</b>) або контуром (<b>P</b>)';
   $('hint').innerHTML = txt;
   $('hint').style.display = txt && $('map').style.display !== 'none' ? 'block' : 'none';
 }
@@ -44,7 +42,7 @@ export function cancelDraft() {
 export function finishPoly() {
   if (!draft || !draft.pts) return;
   const pts = [];
-  for (const p of draft.pts)   // прибираємо дублікати від подвійного кліку
+  for (const p of draft.pts)
     if (!pts.length || map.latLngToContainerPoint(pts[pts.length - 1]).distanceTo(map.latLngToContainerPoint(p)) > 4) pts.push(p);
   cancelDraft();
   if (pts.length >= 3) { const z = addZone('poly', pts.map(p => [p.lat, p.lng])); setMode('none'); select(z.id); changed(true); }

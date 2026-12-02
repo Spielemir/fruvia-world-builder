@@ -1,7 +1,3 @@
-// Геометрія: опуклі оболонки, прямокутники, перетини, спрощення ліній, сітка пошуку.
-
-// прямокутник r = {cx, cz, hx, hz, ux, uz}: центр, півсторони, вісь u (друга вісь v = (-uz, ux))
-
 export function hull(pts) {
   const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   if (p.length < 3) return p;
@@ -19,7 +15,7 @@ export function hull(pts) {
   return lo.concat(up);
 }
 
-export function obb(pts) {   // мінімальний прямокутник навколо контуру, u — вздовж довшої сторони
+export function obb(pts) {
   const h = hull(pts);
   let best = null;
   for (let i = 0; i < h.length; i++) {
@@ -69,7 +65,7 @@ export function inPoly(x, z, pts) {
 }
 export function inRings(x, z, rings) { let n = 0; for (const r of rings) if (inPoly(x, z, r)) n++; return n % 2 === 1; }
 
-export function overlap(A, B, tol = 0) {   // перетин двох прямокутників (SAT), tol — дозволене заходження
+export function overlap(A, B, tol = 0) {
   const dx = B.cx - A.cx, dz = B.cz - A.cz;
   for (const [nx, nz] of [[A.ux, A.uz], [-A.uz, A.ux], [B.ux, B.uz], [-B.uz, B.ux]]) {
     const ra = A.hx * Math.abs(nx * A.ux + nz * A.uz) + A.hz * Math.abs(-nx * A.uz + nz * A.ux);
@@ -79,14 +75,14 @@ export function overlap(A, B, tol = 0) {   // перетин двох прямо
   return true;
 }
 
-export function segDist(px, pz, a, b) {   // [відстань, x, z найближчої точки відрізка]
+export function segDist(px, pz, a, b) {
   const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz;
   const t = L2 ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (pz - a[1]) * dz) / L2)) : 0;
   const x = a[0] + t * dx, z = a[1] + t * dz;
   return [Math.hypot(px - x, pz - z), x, z];
 }
 
-export function simplify(pts, tol) {   // Дуглас–Пекер: прибирає зайві точки ліній
+export function simplify(pts, tol) {
   if (pts.length < 3) return pts;
   const keep = new Uint8Array(pts.length);
   keep[0] = keep[pts.length - 1] = 1;
@@ -103,7 +99,7 @@ export function simplify(pts, tol) {   // Дуглас–Пекер: приби�
   return pts.filter((_, i) => keep[i]);
 }
 
-export function segT(a, b, p, q) {   // де відрізок a→b перетинає p→q (параметр t на a→b або -1)
+export function segT(a, b, p, q) {
   const rx = b[0] - a[0], rz = b[1] - a[1], sx = q[0] - p[0], sz = q[1] - p[1];
   const den = rx * sz - rz * sx;
   if (Math.abs(den) < 1e-12) return -1;
@@ -112,7 +108,6 @@ export function segT(a, b, p, q) {   // де відрізок a→b перети
   return u >= 0 && u <= 1 ? t : -1;
 }
 
-// ріже лінію на шматки «всередині зон» / «поза зонами»
 export function splitByZones(pts, zones) {
   const out = [];
   let cur = null;
@@ -141,7 +136,7 @@ export function splitByZones(pts, zones) {
   return out;
 }
 
-export function stitch(lines) {   // склеює шматки контурів мультиполігона в кільця
+export function stitch(lines) {
   const key = p => p[0].toFixed(2) + ',' + p[1].toFixed(2);
   const open = lines.map(l => l.slice()), rings = [];
   while (open.length) {
@@ -159,7 +154,7 @@ export function stitch(lines) {   // склеює шматки контурів 
   return rings;
 }
 
-export function chaikin(pts, it) {   // згладжування ламаної (кінці лишаються на місці)
+export function chaikin(pts, it) {
   for (let k = 0; k < it && pts.length >= 3; k++) {
     const out = [pts[0]];
     for (let i = 0; i + 1 < pts.length; i++) {
@@ -173,7 +168,7 @@ export function chaikin(pts, it) {   // згладжування ламаної 
   return pts;
 }
 
-export function offsetLine(pts, d) {   // паралельна лінія на відстані d (з митрою на поворотах) — для рейок
+export function offsetLine(pts, d) {
   const out = [];
   for (let i = 0; i < pts.length; i++) {
     const a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[Math.min(pts.length - 1, i + 1)];
@@ -190,7 +185,7 @@ export function offsetLine(pts, d) {   // паралельна лінія на �
 
 export function polyLen(pts) { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; }
 
-export class Grid {   // сітка для швидкого пошуку сусідів
+export class Grid {
   constructor(cell) { this.c = cell; this.m = new Map(); }
   each(b, f) {
     const c = this.c;
@@ -203,4 +198,33 @@ export class Grid {   // сітка для швидкого пошуку сус�
     this.each(b, k => { const a = this.m.get(k); if (a) for (const it of a) out.add(it); });
     return out;
   }
+}
+
+export function mergeLines(lines, tol = 0.5) {
+  const key = p => Math.round(p[0] / tol) + ',' + Math.round(p[1] / tol);
+  const at = new Map(), used = new Uint8Array(lines.length);
+  lines.forEach((l, i) => { for (const p of [l[0], l[l.length - 1]]) { const k = key(p); if (!at.has(k)) at.set(k, []); at.get(k).push(i); } });
+  const grow = cur => {
+    for (;;) {
+      const e = cur[cur.length - 1], f = cur[cur.length - 2], dx = e[0] - f[0], dz = e[1] - f[1], L = Math.hypot(dx, dz) || 1;
+      let best = -1, bd = -2, rev = false;
+      for (const j of at.get(key(e)) || []) {
+        if (used[j]) continue;
+        const l = lines[j], r = key(l[0]) !== key(e), a = r ? l[l.length - 1] : l[0], b = r ? l[l.length - 2] : l[1];
+        const ux = b[0] - a[0], uz = b[1] - a[1], d = (ux * dx + uz * dz) / ((Math.hypot(ux, uz) || 1) * L);
+        if (d > bd) { bd = d; best = j; rev = r; }
+      }
+      if (best < 0 || bd < -0.2) return cur;
+      used[best] = 1;
+      const l = rev ? lines[best].slice().reverse() : lines[best];
+      cur = cur.concat(l.slice(1));
+    }
+  };
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (used[i] || lines[i].length < 2) continue;
+    used[i] = 1;
+    out.push(grow(grow(lines[i].slice()).reverse()));
+  }
+  return out;
 }

@@ -1,8 +1,7 @@
-// Крок 2: масштаб, генералізація й компонування зон в одну суцільну мапу.
-import { STUDS_PER_M } from './config.js?v=1.5';
-import { bounds, inPoly, segDist, segT } from './geometry.js?v=1.5';
+import { STUDS_PER_M } from './config.js?v=2.0';
+import { bounds, inPoly, segDist, segT } from './geometry.js?v=2.0';
 
-export function autoRules(N) {   // генералізація: що прибирати на дрібному масштабі
+export function autoRules(N) {
   return { paths: N < 1.5, service: N < 2.5, garages: N < 2, minArea: Math.round(15 * N * N) };
 }
 
@@ -14,7 +13,6 @@ export function zonesToMetres(project, lat0, lon0) {
   });
 }
 
-// чи підходять два контури ближче, ніж на gap (або перетинаються, або один усередині іншого)
 function ringsClash(A, B, gap) {
   if (inPoly(B[0][0], B[0][1], A) || inPoly(A[0][0], A[0][1], B)) return true;
   for (let i = 0; i < A.length; i++) {
@@ -30,7 +28,7 @@ function ringsClash(A, B, gap) {
   return false;
 }
 const ringArea = R => { let a = 0; for (let i = 0, j = R.length - 1; i < R.length; j = i++) a += R[j][0] * R[i][1] - R[i][0] * R[j][1]; return Math.abs(a / 2); };
-const ringCen = R => {   // центр мас контуру
+const ringCen = R => {
   let a = 0, x = 0, z = 0;
   for (let i = 0, j = R.length - 1; i < R.length; j = i++) {
     const f = R[j][0] * R[i][1] - R[i][0] * R[j][1];
@@ -39,7 +37,6 @@ const ringCen = R => {   // центр мас контуру
   return Math.abs(a) < 1e-9 ? [R[0][0], R[0][1]] : [x / (3 * a), z / (3 * a)];
 };
 
-// площа опуклої оболонки точок — наскільки щільно складена мапа
 function hullArea(P) {
   P = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
@@ -47,14 +44,8 @@ function hullArea(P) {
   return ringArea(half(P).concat(half(P.reverse())));
 }
 
-// Компонування в одну суцільну мапу. Зони з'їжджаються до спільного центру, кожна зі свого боку,
-// як на реальній мапі: північна лишається на півночі, східна — на сході. Потім зони дощільнюються:
-// ковзають одна по одній ближче до центру, а дороги й колії, що в реальності ведуть із зони в зону,
-// підтягують їх так, щоб кінці зійшлись. Із кількох варіантів беремо найщільніший.
-// Зони, що в реальності торкаються, — один кластер і стоять як є.
-// links: [{ za, zb, pa, pb, w }] — зони й точки на їхніх межах (м), де дорога виходить з однієї й заходить в іншу.
-export function makeLayout(zones, s, seam = 0, links = []) {
-  const n = zones.length, gap = Math.max(0, seam) / s + 0.5;   // +0.5 м, щоб контури не «злипались» через похибки
+export function makeLayout(zones, s, seam = 0, links = [], mode = 'center') {
+  const n = zones.length, gap = Math.max(0, seam) / s + 0.5;
   const par = zones.map((_, i) => i);
   const find = i => par[i] === i ? i : (par[i] = find(par[i]));
   const boxNear = (a, b, d) => a[0] - d <= b[2] && b[0] - d <= a[2] && a[1] - d <= b[3] && b[1] - d <= a[3];
@@ -71,33 +62,32 @@ export function makeLayout(zones, s, seam = 0, links = []) {
       let per = 0;
       for (let k = 0; k < R.length; k++) per += Math.hypot(R[(k + 1) % R.length][0] - R[k][0], R[(k + 1) % R.length][1] - R[k][1]);
       area += a; cx += c[0] * a; cz += c[1] * a;
-      thick = Math.min(thick, 2 * a / (per || 1));   // приблизно півширини найвужчої зони
+      thick = Math.min(thick, 2 * a / (per || 1));
     }
-    const cen = area ? [cx / area - rc[0], cz / area - rc[1]] : [0, 0];   // центр мас відносно rc
+    const cen = area ? [cx / area - rc[0], cz / area - rc[1]] : [0, 0];
     return { idx, ids, box, rc, cen, area: area || 1, thick, rings: ids.map(i => zones[i].ring.map(p => [p[0] - rc[0], p[1] - rc[1]])) };
   });
   const zc = [];
   cl.forEach((c, ci) => c.ids.forEach(i => { zc[i] = ci; }));
-  const L = links.map(k => ({ a: zc[k.za], b: zc[k.zb], w: k.w,
+  const L = links.map(k => ({ a: zc[k.za], b: zc[k.zb], w: k.w, da: k.da || [0, 0], db: k.db || [0, 0],
     pa: [k.pa[0] - cl[zc[k.za]].rc[0], k.pa[1] - cl[zc[k.za]].rc[1]], pb: [k.pb[0] - cl[zc[k.zb]].rc[0], k.pb[1] - cl[zc[k.zb]].rc[1]] }))
     .filter(k => k.a !== k.b);
   for (const c of cl) c.links = L.filter(k => k.a === c.idx || k.b === c.idx);
 
   const A = cl.reduce((t, c) => t + c.area, 0);
   const real = c => [c.rc[0] + c.cen[0], c.rc[1] + c.cen[1]];
-  const C = cl.reduce((t, c) => [t[0] + real(c)[0] * c.area / A, t[1] + real(c)[1] * c.area / A], [0, 0]);   // спільний центр
-  const h = Math.max(2, Math.min(...cl.map(c => c.thick)) / 2);   // крок, яким зона не «проскочить» крізь сусідню
+  const C = cl.reduce((t, c) => [t[0] + real(c)[0] * c.area / A, t[1] + real(c)[1] * c.area / A], [0, 0]);
+  const h = Math.max(2, Math.min(...cl.map(c => c.thick)) / 2);
   const M = Math.max(100, 0.25 * Math.sqrt(A)), LAM = 0.7, GEO = 0.6;
-  for (const c of cl) {   // з якого боку від центру зона в реальності
+  for (const c of cl) {
     const r = real(c), d = Math.hypot(r[0] - C[0], r[1] - C[1]);
     c.u = d > 1e-6 ? [(r[0] - C[0]) / d, (r[1] - C[1]) / d] : [0, 0];
   }
 
-  // положення pl = { th, cos, sin, pc }: точка кластера (відносно rc) → мапа (м)
   const mk = (th, pc) => ({ th, cos: Math.cos(th), sin: Math.sin(th), pc });
   const T = (pl, p) => [p[0] * pl.cos - p[1] * pl.sin + pl.pc[0], p[0] * pl.sin + p[1] * pl.cos + pl.pc[1]];
   const set = (c, pl) => { c.pl = pl; c.wr = c.rings.map(r => r.map(p => T(pl, p))); c.bb = bounds(c.wr.flat()); };
-  let act = [];   // уже поставлені кластери
+  let act = [];
   const clash = (c, pl) => {
     const mine = c.rings.map(r => r.map(p => T(pl, p))), bb = bounds(mine.flat());
     for (const o of act) {
@@ -107,7 +97,7 @@ export function makeLayout(zones, s, seam = 0, links = []) {
     return false;
   };
   const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
-  const linkCost = (c, pl) => {   // наскільки в середньому розійшлись кінці доріг між цією зоною й сусідніми
+  const linkCost = (c, pl) => {
     let t = 0, w = 0;
     for (const k of c.links) {
       const mine = k.a === c.idx, o = cl[mine ? k.b : k.a];
@@ -117,19 +107,19 @@ export function makeLayout(zones, s, seam = 0, links = []) {
     }
     return w ? t / w : 0;
   };
-  const E = (c, pl) => {   // менше — краще: ближче до центру, зі свого боку, дороги сходяться
+  const E = (c, pl) => {
     const w = T(pl, c.cen), x = w[0] - C[0], z = w[1] - C[1], along = x * c.u[0] + z * c.u[1];
-    const off = along > 0 ? Math.abs(x * c.u[1] - z * c.u[0]) : Math.hypot(x, z);   // наскільки з'їхала зі свого боку
+    const off = along > 0 ? Math.abs(x * c.u[1] - z * c.u[0]) : Math.hypot(x, z);
     return Math.hypot(x, z) + GEO * off + LAM * linkCost(c, pl);
   };
   const Etot = () => act.reduce((t, c) => t + E(c, c.pl) * c.area, 0) / A;
   const near = () => act.slice().sort((a, b) => dist(T(a.pl, a.cen), C) - dist(T(b.pl, b.cen), C));
 
-  const approach = c => {   // з реального місця прямо до центру, до першого дотику
-    const p0 = c.pl, w0 = T(p0, c.cen), d = dist(w0, C), u = d > 1e-6 ? [(C[0] - w0[0]) / d, (C[1] - w0[1]) / d] : [1, 0];
+  const approach = (c, to = C) => {
+    const p0 = c.pl, w0 = T(p0, c.cen), d = dist(w0, to), u = d > 1e-6 ? [(to[0] - w0[0]) / d, (to[1] - w0[1]) / d] : [1, 0];
     const at = t => mk(p0.th, [p0.pc[0] + u[0] * t, p0.pc[1] + u[1] * t]);
     let t = 0, hit = -1;
-    for (let k = 0; k < 1e4 && clash(c, at(t)); k++) t -= h;   // стоїть на сусідові — спершу назад
+    for (let k = 0; k < 1e4 && clash(c, at(t)); k++) t -= h;
     while (t < d) {
       const t2 = Math.min(d, t + h);
       if (clash(c, at(t2))) { hit = t2; break; }
@@ -140,7 +130,7 @@ export function makeLayout(zones, s, seam = 0, links = []) {
     act.push(c);
   };
   const DIRS = Array.from({ length: 16 }, (_, k) => [Math.cos(k * Math.PI / 8), Math.sin(k * Math.PI / 8)]);
-  const settle = c => {   // ковзає в бік, де ближче до центру й дороги краще сходяться
+  const settle = c => {
     let moved = false;
     for (let st = Math.min(64, 4 * h); st >= 0.5; st /= 2)
       for (let it = 0; it < 100; it++) {
@@ -164,21 +154,70 @@ export function makeLayout(zones, s, seam = 0, links = []) {
   };
   const score = () => hullArea(act.flatMap(c => c.wr.flat())) / A + 0.5 * Etot() / Math.sqrt(A);
 
-  const byDist = cl.slice().sort((a, b) => dist(real(a), C) - dist(real(b), C));
-  const byArea = cl.slice().sort((a, b) => b.area - a.area);
-  let win = null;
-  for (const order of [byDist, byArea]) {
-    act = [];
-    for (const c of cl) set(c, mk(0, c.rc));   // усі на реальних місцях
-    for (const c of order) approach(c);
-    settleAll();
-    const sc = score();
-    if (!win || sc < win.sc) win = { sc, poses: cl.map(c => c.pl) };
+  if (mode === 'chain' && cl.length > 1) chain();
+  else {
+    const byDist = cl.slice().sort((a, b) => dist(real(a), C) - dist(real(b), C));
+    const byArea = cl.slice().sort((a, b) => b.area - a.area);
+    let win = null;
+    for (const order of [byDist, byArea]) {
+      act = [];
+      for (const c of cl) set(c, mk(0, c.rc));
+      for (const c of order) approach(c);
+      settleAll();
+      const sc = score();
+      if (!win || sc < win.sc) win = { sc, poses: cl.map(c => c.pl) };
+    }
+    cl.forEach((c, i) => set(c, win.poses[i]));
   }
-  cl.forEach((c, i) => set(c, win.poses[i]));
+
+  function chain() {
+    act = [];
+    const order = cl.slice().sort((a, b) => Math.min(...a.ids) - Math.min(...b.ids));
+    const rot = (v, th) => [v[0] * Math.cos(th) - v[1] * Math.sin(th), v[0] * Math.sin(th) + v[1] * Math.cos(th)];
+    const ang = v => Math.atan2(v[1], v[0]);
+    set(order[0], mk(0, order[0].rc));
+    act.push(order[0]);
+    for (let k = 1; k < order.length; k++) {
+      const c = order[k], prev = order[k - 1];
+
+      let best = null;
+      for (const l of L) {
+        const mine = l.a === c.idx ? 'a' : l.b === c.idx ? 'b' : null;
+        if (!mine) continue;
+        const o = cl[mine === 'a' ? l.b : l.a];
+        if (!act.includes(o)) continue;
+        const sc = (o === prev ? 10 : 0) + l.w;
+        if (!best || sc > best.sc) best = { sc, l, o, mine };
+      }
+      if (best) {
+        const { l, o, mine } = best;
+        const pm = mine === 'a' ? l.pa : l.pb, dm = mine === 'a' ? l.da : l.db;
+        const po = mine === 'a' ? l.pb : l.pa, dO = mine === 'a' ? l.db : l.da;
+        const th = o.pl.th + ang(dO) + Math.PI - ang(dm);
+        const exitW = T(o.pl, po), out = rot(dO, o.pl.th), pmR = rot(pm, th);
+        const at = g => mk(th, [exitW[0] + out[0] * g - pmR[0], exitW[1] + out[1] * g - pmR[1]]);
+        let g = gap;
+        if (clash(c, at(g))) {
+          let lo = g;
+          for (let it = 0; it < 4000 && clash(c, at(g)); it++) { lo = g; g += h; }
+          for (let it = 0; it < 14; it++) { const m = (lo + g) / 2; if (clash(c, at(m))) lo = m; else g = m; }
+        }
+        set(c, at(g));
+      } else {
+
+        const th = prev.pl.th, rp = real(prev), r = real(c), d = dist(rp, r) || 1;
+        const u = rot([(r[0] - rp[0]) / d, (r[1] - rp[1]) / d], th), base = T(prev.pl, prev.cen);
+        const far = Math.sqrt(prev.area) + Math.sqrt(c.area) + 4 * (prev.thick + c.thick) + 1000, cen = rot(c.cen, th);
+        set(c, mk(th, [base[0] + u[0] * far - cen[0], base[1] + u[1] * far - cen[1]]));
+        approach(c, base);
+        continue;
+      }
+      act.push(c);
+    }
+  }
 
   const bb = bounds(cl.flatMap(c => c.wr.flat()));
-  const cx = (bb[0] + bb[2]) / 2, cz = (bb[1] + bb[3]) / 2, m = 20;   // поле 20 studs довкола
+  const cx = (bb[0] + bb[2]) / 2, cz = (bb[1] + bb[3]) / 2, m = 20;
   for (const c of cl) {
     Object.assign(c, { pc: [(c.pl.pc[0] - cx) * s, (c.pl.pc[1] - cz) * s], th: c.pl.th, cos: c.pl.cos, sin: c.pl.sin });
     delete c.wr; delete c.bb; delete c.pl; delete c.links;
@@ -186,8 +225,8 @@ export function makeLayout(zones, s, seam = 0, links = []) {
   return { cl, zc, sizeX: (bb[2] - bb[0]) * s + 2 * m, sizeZ: (bb[3] - bb[1]) * s + 2 * m };
 }
 
-export function autoScale(zones, o, links = []) {   // найменше стиснення (крок 0.25), при якому мапа влазить у maxSize
-  const L = makeLayout(zones, STUDS_PER_M, o.seam || 0, links), size = Math.max(L.sizeX, L.sizeZ) - 40;
+export function autoScale(zones, o, links = []) {
+  const L = makeLayout(zones, STUDS_PER_M, o.seam || 0, links, o.layout), size = Math.max(L.sizeX, L.sizeZ) - 40;
   const N = Math.ceil(Math.max(1, size / Math.max(o.maxSize - 40, 100)) * 4) / 4;
   return Math.min(N, 5);
 }

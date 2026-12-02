@@ -1,13 +1,12 @@
-// Пошук місця (Nominatim, запасний — Photon).
-import { $, escH, status } from './dom.js?v=1.5';
-import { map } from './map.js?v=1.5';
-import { showTab } from './tabs.js?v=1.5';
+import { $, escH, status } from './dom.js?v=2.0';
+import { map } from './map.js?v=2.0';
+import { showTab } from './tabs.js?v=2.0';
 
 $('btnFind').onclick = async () => {
   const q = $('q').value.trim();
   if (!q) return;
   showTab('map');
-  const ll = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$/);   // координати «50.75, 25.33»
+  const ll = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$/);
   if (ll) { map.setView([+ll[1], +ll[2]], 15); status('Перехід до координат ' + escH(q)); return; }
   status('Пошук…');
   try {
@@ -18,12 +17,12 @@ $('btnFind').onclick = async () => {
     map.fitBounds([[s, w], [n, e]]);
     status(escH(j[0].display_name));
     return;
-  } catch (e) { /* заблокували — пробуємо Photon */ }
+  } catch (e) {  }
   try {
     const r = await fetch('https://photon.komoot.io/api/?limit=1&q=' + encodeURIComponent(q));
     const f = (await r.json()).features[0];
     if (!f) { status('Нічого не знайдено', 'warn'); return; }
-    const ex = f.properties.extent;   // [захід, північ, схід, південь]
+    const ex = f.properties.extent;
     if (ex) map.fitBounds([[ex[3], ex[0]], [ex[1], ex[2]]]);
     else map.setView([f.geometry.coordinates[1], f.geometry.coordinates[0]], 14);
     status(escH(f.properties.name || q));

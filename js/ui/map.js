@@ -1,7 +1,5 @@
-// Карта Leaflet: підкладки й маркери.
-import { icon } from './dom.js?v=1.5';
+import { icon } from './dom.js?v=2.0';
 
-// Stadia без ключа працює лише на localhost; на сайті (GitHub Pages) — звичайна підкладка OpenStreetMap
 export const map = L.map('map', { zoomControl: false }).setView([50.45, 30.52], 12);
 L.control.zoom({ position: 'bottomright' }).addTo(map);
 export const isLocal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
@@ -11,9 +9,16 @@ export const tiles = {
   'OpenStreetMap': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }),
   'Супутник (Esri)': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     { maxZoom: 19, attribution: 'Tiles © Esri' }),
+  'Топографічна (OpenTopoMap)': L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+    { maxZoom: 17, attribution: '© OpenStreetMap contributors, SRTM · © OpenTopoMap (CC-BY-SA)' }),
+};
+
+export const overlays = {
+  'Тінь рельєфу': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}',
+    { maxNativeZoom: 16, maxZoom: 20, opacity: 0.4, attribution: 'Hillshade © Esri' }),
 };
 tiles[isLocal ? 'Stadia (localhost)' : 'OpenStreetMap'].addTo(map);
-L.control.layers(tiles, null, { position: 'topright' }).addTo(map);
+L.control.layers(tiles, overlays, { position: 'topright' }).addTo(map);
 
 export const VTX_ICON = L.divIcon({ className: 'vtx', iconSize: [10, 10] });
 export const MID_ICON = L.divIcon({ className: 'mid', iconSize: [8, 8] });
