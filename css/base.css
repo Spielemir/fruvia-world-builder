@@ -1,0 +1,61 @@
+/* Кольори, шрифти, кнопки й поля вводу. */
+:root {
+  --bg: #0e1013;
+  --panel: #14171c;
+  --surface: #1a1e24;
+  --surface-2: #20252c;
+  --hover: #262c35;
+  --input: #101317;
+  --border: #23282f;
+  --border-2: #313844;
+  --text: #e3e6eb;
+  --muted: #8b93a1;
+  --dim: #5f6774;
+  --accent: #4f8cff;
+  --accent-2: #3d77ea;
+  --accent-soft: rgba(79, 140, 255, .13);
+  --ok: #3fb27f;
+  --warn: #d6a23a;
+  --err: #ef5b5b;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, sans-serif;
+  --r: 6px;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; font: 13px/1.45 var(--sans); color: var(--text); background: var(--bg); overflow: hidden; -webkit-font-smoothing: antialiased; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: #2a303a; border-radius: 4px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-track { background: transparent; }
+* { scrollbar-width: thin; scrollbar-color: #2a303a transparent; }
+.ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.ic.sm { width: 14px; height: 14px; }
+
+/* ---- елементи керування ---- */
+button {
+  font: inherit; font-weight: 500; color: var(--text); background: var(--surface); border: 1px solid var(--border-2);
+  border-radius: var(--r); height: 30px; padding: 0 11px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  cursor: pointer; white-space: nowrap; transition: background .12s, border-color .12s, color .12s;
+}
+button:hover:not(:disabled) { background: var(--hover); }
+button:disabled { opacity: .4; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover:not(:disabled) { background: var(--accent-2); border-color: var(--accent-2); }
+button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+button.ghost:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+button.icon { width: 30px; padding: 0; }
+button.block { width: 100%; }
+input, select { font: inherit; color: var(--text); background: var(--input); border: 1px solid var(--border-2); border-radius: var(--r); height: 30px; padding: 0 9px; outline: none; min-width: 0; }
+input:focus, select:focus { border-color: var(--accent); }
+select { cursor: pointer; padding-right: 6px; }
+input[type=checkbox] {
+  appearance: none; -webkit-appearance: none; width: 15px; height: 15px; padding: 0; margin: 0; border-radius: 4px;
+  border: 1px solid var(--border-2); background: var(--input); display: inline-grid; place-content: center; cursor: pointer; flex: none;
+}
+input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
+input[type=checkbox]:checked::after { content: ""; width: 8px; height: 5px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg) translate(1px, -1px); }
+kbd { font: 10.5px var(--mono); color: var(--muted); border: 1px solid var(--border-2); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--surface); }
+code { font: 11.5px var(--mono); background: var(--input); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
+.muted { color: var(--muted); }
+.warn { color: var(--warn); }
+.err { color: var(--err); }

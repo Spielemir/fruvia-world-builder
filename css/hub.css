@@ -1,0 +1,40 @@
+/* Стартовий екран зі списком проєктів. */
+/* хаб проєктів */
+#home { position: fixed; inset: 0; z-index: 5000; display: none; grid-template-rows: 52px 1fr; background: var(--bg); }
+.hub-top { display: flex; align-items: center; gap: 10px; padding: 0 20px; border-bottom: 1px solid var(--border); background: var(--panel); }
+.hub-top b { font-weight: 600; }
+.hub-top .ver { font: 11px var(--mono); color: var(--dim); }
+.hub-top .sp { flex: 1; }
+.hub { display: grid; grid-template-columns: 300px 1fr; min-height: 0; }
+.hub-side { border-right: 1px solid var(--border); background: var(--panel); padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; }
+.hub-side h3, .hub-main h3 { margin: 0 0 10px; font-size: 11px; font-weight: 600; color: var(--dim); text-transform: uppercase; letter-spacing: .07em; }
+.hub-side .new { display: flex; flex-direction: column; gap: 8px; }
+.hub-side ol { margin: 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; line-height: 1.7; }
+.hub-side .foot { margin-top: auto; color: var(--dim); font-size: 11.5px; line-height: 1.6; }
+.hub-main { padding: 20px 24px; overflow-y: auto; min-width: 0; }
+.hub-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.hub-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.hub-head .count { color: var(--dim); font: 12px var(--mono); }
+.hub-head .sp { flex: 1; }
+.hub-head input { width: 240px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; cursor: pointer; position: relative; transition: border-color .12s; }
+.card:hover { border-color: var(--border-2); }
+.card:hover .thumb img { opacity: 1; }
+.thumb { aspect-ratio: 16 / 10; background: #0b0d10; border-bottom: 1px solid var(--border); display: grid; place-items: center; color: var(--dim); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .92; }
+.thumb .ic { width: 28px; height: 28px; stroke-width: 1.25; }
+.cbody { padding: 10px 12px 11px; }
+.cname { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmeta { color: var(--dim); font: 11px var(--mono); margin-top: 3px; }
+.cact { position: absolute; top: 8px; right: 8px; display: none; gap: 4px; }
+.card:hover .cact { display: flex; }
+.cact button { width: 26px; height: 26px; padding: 0; background: rgba(14,16,19,.9); }
+.tag { position: absolute; top: 8px; left: 8px; font: 10.5px var(--mono); color: var(--text); background: rgba(14,16,19,.9); border: 1px solid var(--border-2); border-radius: 4px; padding: 1px 6px; }
+
+/* підказка для сторінки, відкритої як файл */
+#needServer { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: var(--bg); }
+#needServer[hidden] { display: none; }
+.ns-card { max-width: 520px; padding: 24px 26px; border: 1px solid var(--border-2); border-radius: 10px; background: var(--panel); line-height: 1.6; }
+.ns-card b { font-size: 15px; }
+.ns-card pre { margin: 10px 0; padding: 10px 12px; border-radius: var(--r); background: var(--input); font: 13px var(--mono); }

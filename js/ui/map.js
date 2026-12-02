@@ -1,0 +1,22 @@
+// Карта Leaflet: підкладки й маркери.
+import { icon } from './dom.js';
+
+// Stadia без ключа працює лише на localhost; на сайті (GitHub Pages) — звичайна підкладка OpenStreetMap
+export const map = L.map('map', { zoomControl: false }).setView([50.45, 30.52], 12);
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+export const isLocal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+export const tiles = {
+  'Stadia (localhost)': L.tileLayer('https://tiles.stadiamaps.com/tiles/osm_bright/{z}/{x}/{y}{r}.png',
+    { maxZoom: 20, attribution: '© Stadia Maps © OpenMapTiles © OpenStreetMap contributors' }),
+  'OpenStreetMap': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }),
+  'Супутник (Esri)': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    { maxZoom: 19, attribution: 'Tiles © Esri' }),
+};
+tiles[isLocal ? 'Stadia (localhost)' : 'OpenStreetMap'].addTo(map);
+L.control.layers(tiles, null, { position: 'topright' }).addTo(map);
+
+export const VTX_ICON = L.divIcon({ className: 'vtx', iconSize: [10, 10] });
+export const MID_ICON = L.divIcon({ className: 'mid', iconSize: [8, 8] });
+export const MOVE_ICON = L.divIcon({ className: 'moveI', html: icon('move', 'sm'), iconSize: [24, 24] });
+export const PIN_ICON = L.divIcon({ className: 'pinI', iconSize: [24, 24], iconAnchor: [12, 23],
+  html: '<svg viewBox="0 0 24 24"><path d="M12 21.5s7-6.2 7-11.7a7 7 0 1 0-14 0c0 5.5 7 11.7 7 11.7z" fill="#e8664f" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="9.8" r="2.4" fill="#fff"/></svg>' });

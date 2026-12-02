@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fruvia World Builder</title>
+<meta name="description" content="Планова генерація реальних міст і залізниць з OpenStreetMap для Roblox Studio">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Crect width=%2224%22 height=%2224%22 rx=%225%22 fill=%22%234f8cff%22/%3E%3Cpath d=%22M12 4.5 5.5 8.2v7.6L12 19.5l6.5-3.7V8.2z%22 fill=%22none%22 stroke=%22white%22 stroke-width=%221.6%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="css/viewer.css">
+<link rel="stylesheet" href="css/hub.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M12 2.5 3.5 7.2v9.6L12 21.5l8.5-4.7V7.2z"/><path d="M3.5 7.2 12 12l8.5-4.8M12 12v9.5"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 3.5v17M14.5 3.5v17"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 2.5 3.5 7.2v9.6L12 21.5l8.5-4.7V7.2z"/><path d="M3.5 7.2 12 12l8.5-4.8M12 12v9.5"/></symbol>
+  <symbol id="i-cursor" viewBox="0 0 24 24"><path d="m5 3.5 13 6-5.6 1.8L10.6 17z"/></symbol>
+  <symbol id="i-rect" viewBox="0 0 24 24"><rect x="4.5" y="5.5" width="15" height="13" rx="1"/></symbol>
+  <symbol id="i-poly" viewBox="0 0 24 24"><path d="M12 3.5 20.5 9.7 17.3 20H6.7L3.5 9.7z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21.5s7-6.2 7-11.7a7 7 0 1 0-14 0c0 5.5 7 11.7 7 11.7z"/><circle cx="12" cy="9.8" r="2.4"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14.5 4 9.5l5-5"/><path d="M4 9.5h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14.5 5-5-5-5"/><path d="M20 9.5H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3.5h11l3.5 3.5v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5z"/><path d="M7.5 3.5v4.5h7V3.5M7.5 20.5v-6h9v6"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4l2 2h8A1.5 1.5 0 0 1 20.5 9v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-build" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5"/><path d="m3.5 16.5 8.5 4.5 8.5-4.5"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4"/><path d="M4.5 17v1.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V17"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6L20 8.5"/><path d="M20 4v4.5h-4.5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="1.5"/><path d="M15.5 8.5V5A1.5 1.5 0 0 0 14 3.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M17 7 7 17M7 7l10 10"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6.5h16M9 6.5V4.5h6v2M6.5 6.5l1 13h9l1-13"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M15 4.5v15"/></symbol>
+  <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></symbol>
+  <symbol id="i-train" viewBox="0 0 24 24"><rect x="5.5" y="3.5" width="13" height="13" rx="3"/><path d="M5.5 10.5h13M9 20.5l-2 1M15 20.5l2 1M9 13.5h.01M15 13.5h.01"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5"/></symbol>
+  <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3.5 16.5 16.5 3.5l4 4-13 13z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="m4 10.5 8-6.5 8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/></symbol>
+</svg>
+
+<!-- ================= хаб проєктів ================= -->
+<div id="home">
+  <div class="hub-top">
+    <div class="mark"><svg class="ic"><use href="#i-logo"/></svg></div>
+    <b>Fruvia World Builder</b><span class="ver">v1.0</span>
+    <span class="sp"></span>
+    <button id="hOpen"><svg class="ic sm"><use href="#i-folder"/></svg>Відкрити .json</button>
+  </div>
+  <div class="hub">
+    <aside class="hub-side">
+      <div class="new">
+        <h3>Новий проєкт</h3>
+        <input id="hName" placeholder="Назва, напр. «Луцьк — центр»">
+        <button id="hNew" class="primary block">Створити проєкт</button>
+      </div>
+      <div>
+        <h3>Як це працює</h3>
+        <ol>
+          <li>Знайдіть місто й виділіть потрібні ділянки рамкою або контуром.</li>
+          <li>Оберіть масштаб і шари: дороги, залізниця, вода, забудова.</li>
+          <li>Зберіть мапу й експортуйте <code>.rbxmx</code> у Roblox Studio.</li>
+        </ol>
+      </div>
+      <div class="foot">
+        Дані карти © OpenStreetMap contributors.<br>
+        Проєкти зберігаються в цьому браузері. Для резервної копії використовуйте «Зберегти .json».<br><br>
+        Локальний запуск:<br><code>python3 -m http.server 8000</code>
+      </div>
+    </aside>
+    <main class="hub-main">
+      <div class="hub-head">
+        <h2>Проєкти</h2><span class="count" id="recentCount"></span>
+        <span class="sp"></span>
+        <input id="hSearch" placeholder="Пошук проєкту">
+      </div>
+      <div id="recent" class="cards"></div>
+    </main>
+  </div>
+</div>
+
+<!-- ================= редактор ================= -->
+<div id="app">
+  <header id="top">
+    <div class="tl">
+      <div class="brand"><div class="mark"><svg class="ic"><use href="#i-logo"/></svg></div><b>Fruvia World Builder</b></div>
+      <button id="btnHome" class="ghost icon" title="Усі проєкти"><svg class="ic"><use href="#i-grid"/></svg></button>
+      <input id="projName" placeholder="Назва проєкту" spellcheck="false">
+      <span id="saveState"></span>
+    </div>
+    <div class="seg" id="tabs">
+      <button data-tab="map" class="on"><svg class="ic sm"><use href="#i-map"/></svg>Карта</button>
+      <button data-tab="prev"><svg class="ic sm"><use href="#i-plan"/></svg>План</button>
+      <button data-tab="v3d"><svg class="ic sm"><use href="#i-cube"/></svg>3D</button>
+    </div>
+    <div class="tr">
+      <button id="btnUndo" class="ghost icon" title="Скасувати (Ctrl+Z)"><svg class="ic"><use href="#i-undo"/></svg></button>
+      <button id="btnRedo" class="ghost icon" title="Повторити (Ctrl+Y)"><svg class="ic"><use href="#i-redo"/></svg></button>
+      <button id="btnSaveFile" class="ghost icon" title="Зберегти проєкт у .json (Ctrl+S)"><svg class="ic"><use href="#i-save"/></svg></button>
+      <button id="btnInsp" class="ghost icon" title="Панель результату"><svg class="ic"><use href="#i-panel"/></svg></button>
+      <span class="vsep"></span>
+      <button id="btnBuild" title="Зібрати мапу (B)"><svg class="ic"><use href="#i-build"/></svg>Зібрати</button>
+      <button id="btnExport" class="primary" disabled title="Експортувати .rbxmx"><svg class="ic"><use href="#i-download"/></svg>Експорт</button>
+    </div>
+  </header>
+
+  <div id="main">
+    <!-- ліва панель: вхідні налаштування -->
+    <aside id="left" class="side">
+      <div class="searchbox">
+        <div class="in"><svg class="ic sm"><use href="#i-search"/></svg><input id="q" placeholder="Місто, адреса або координати"></div>
+        <button id="btnFind">Знайти</button>
+      </div>
+      <div class="scroll">
+        <div class="sec open" data-sec="zones">
+          <button class="sec-h"><svg class="ic sm chev"><use href="#i-chev"/></svg>Зони та шпильки<span class="badge" id="zonesBadge"></span></button>
+          <div class="sec-b">
+            <div id="zoneList" class="list"></div>
+            <div id="pinList" class="list" style="margin-top:4px"></div>
+          </div>
+        </div>
+
+        <div class="sec open" data-sec="scale">
+          <button class="sec-h"><svg class="ic sm chev"><use href="#i-chev"/></svg>Масштаб і компонування</button>
+          <div class="sec-b">
+            <div class="field"><span>Пресет</span>
+              <select id="preset">
+                <option value="custom">Власні</option>
+                <option value="city">Місто / РП</option>
+                <option value="rail">Залізниця</option>
+                <option value="net">Лише мережа доріг і колій</option>
+              </select>
+            </div>
+            <div class="field"><span>Масштаб</span>
+              <select id="scale">
+                <option value="auto">Автопідбір</option>
+                <option value="1">1:1</option>
+                <option value="1.5">1:1.5</option>
+                <option value="2">1:2</option>
+                <option value="3">1:3</option>
+                <option value="4">1:4</option>
+                <option value="5">1:5</option>
+              </select>
+            </div>
+            <div class="field" id="maxSizeRow"><span>Макс. габарит</span><label class="num"><input id="maxSize" type="number" value="6000" min="1000" step="500"><i>studs</i></label></div>
+            <div class="field"><span>Проміжок між зонами</span><label class="num"><input id="gap" type="number" value="150" min="20" step="10"><i>studs</i></label></div>
+            <p class="note" id="scaleInfo"></p>
+          </div>
+        </div>
+
+        <div class="sec open" data-sec="layers">
+          <button class="sec-h"><svg class="ic sm chev"><use href="#i-chev"/></svg>Шари</button>
+          <div class="sec-b">
+            <div class="checks">
+              <label class="check"><input type="checkbox" id="L_buildings" checked>Будівлі</label>
+              <label class="check"><input type="checkbox" id="L_roads" checked>Дороги</label>
+              <label class="check"><input type="checkbox" id="L_rails" checked>Залізниця</label>
+              <label class="check"><input type="checkbox" id="L_water" checked>Вода</label>
+              <label class="check"><input type="checkbox" id="L_cover" checked>Ліси й поля</label>
+              <label class="check"><input type="checkbox" id="L_spawn" checked>Точка появи</label>
+            </div>
+            <div class="field"><span>Тротуари</span><select id="sidewalks"><option value="auto">За даними OSM</option><option value="yes">Скрізь</option><option value="no">Без тротуарів</option></select></div>
+            <div class="field"><span>Стежки</span><select id="paths"><option value="auto">Авто</option><option value="yes">Так</option><option value="no">Ні</option></select></div>
+            <div class="field" title="Службові проїзди та ґрунтові дороги"><span>Проїзди</span><select id="service"><option value="auto">Авто</option><option value="yes">Так</option><option value="no">Ні</option></select></div>
+            <div class="field"><span>Гаражі й сараї</span><select id="garages"><option value="auto">Авто</option><option value="yes">Так</option><option value="no">Ні</option></select></div>
+            <div class="field"><span>Поверхня</span><select id="ground"><option value="terrain">Terrain</option><option value="parts">Part-и</option></select></div>
+          </div>
+        </div>
+
+        <div class="sec" data-sec="rail">
+          <button class="sec-h"><svg class="ic sm chev"><use href="#i-chev"/></svg>Залізниця</button>
+          <div class="sec-b">
+            <div class="subh">Колії</div>
+            <div class="field" title="Станційні, під'їзні та бічні колії"><span>Службові колії</span><select id="r_service"><option value="auto">Авто</option><option value="yes">Так</option><option value="no">Ні</option></select></div>
+            <div class="checks">
+              <label class="check"><input type="checkbox" id="r_light" checked>Легкі, вузькоколійні</label>
+              <label class="check"><input type="checkbox" id="r_tram" checked>Трамвай</label>
+              <label class="check"><input type="checkbox" id="r_disused">Покинуті</label>
+              <label class="check"><input type="checkbox" id="r_smooth" checked>Плавні криві</label>
+            </div>
+            <div class="subh">Інфраструктура</div>
+            <div class="checks">
+              <label class="check"><input type="checkbox" id="r_rails" checked>Рейки</label>
+              <label class="check"><input type="checkbox" id="r_platforms" checked>Платформи</label>
+              <label class="check"><input type="checkbox" id="r_stations" checked>Станції</label>
+              <label class="check"><input type="checkbox" id="r_crossings" checked>Переїзди</label>
+            </div>
+            <div class="subh">Габарити</div>
+            <div class="field"><span>Ширина полотна</span><label class="num"><input id="r_bedW" type="number" value="10" min="6" step="1"><i>studs</i></label></div>
+            <div class="field" title="Відстань між рейками"><span>Колія</span><label class="num"><input id="r_gauge" type="number" value="5" min="2" step="0.5"><i>studs</i></label></div>
+            <p class="note">Магістральні колії зберігаються й між зонами. Службові колії на автоматі показуються до масштабу 1:2.</p>
+          </div>
+        </div>
+
+        <div class="sec" data-sec="cats">
+          <button class="sec-h"><svg class="ic sm chev"><use href="#i-chev"/></svg>Забудова за типами</button>
+          <div class="sec-b">
+            <table class="cats" id="legend"></table>
+            <p class="note">Кожна будівля — суцільний куб кольору свого типу, висота за поверховістю. Будівлі під шпильками генеруються завжди.</p>
+          </div>
+        </div>
+
+        <div class="sec" data-sec="dims">
+          <button class="sec-h"><svg class="ic sm chev"><use href="#i-chev"/></svg>Розміри під персонажа</button>
+          <div class="sec-b">
+            <div class="field"><span>Висота поверху</span><label class="num"><input id="floorH" type="number" value="12" min="8"><i>studs</i></label></div>
+            <div class="field"><span>Ширина смуги</span><label class="num"><input id="laneW" type="number" value="10" min="6"><i>studs</i></label></div>
+            <div class="field"><span>Ширина тротуару</span><label class="num"><input id="sideW" type="number" value="6" min="2"><i>studs</i></label></div>
+            <div class="field"><span>Мін. сторона</span><label class="num"><input id="minSide" type="number" value="14" min="8"><i>studs</i></label></div>
+          </div>
+        </div>
+      </div>
+      <input type="file" id="fileOpen" accept=".json,application/json" hidden>
+    </aside>
+
+    <!-- сцена -->
+    <section id="center">
+      <div id="stage">
+        <div id="map"></div>
+        <canvas id="prev"></canvas>
+        <div id="v3d"></div>
+        <div id="mapTools" class="floating">
+          <button data-mode="none" class="on" title="Вибір (Esc)"><svg class="ic"><use href="#i-cursor"/></svg></button>
+          <div class="vsep2"></div>
+          <button data-mode="rect" title="Рамка (R)"><svg class="ic"><use href="#i-rect"/></svg></button>
+          <button data-mode="poly" title="Контур (P)"><svg class="ic"><use href="#i-poly"/></svg></button>
+          <button data-mode="pin" title="Шпилька — обов'язковий об'єкт (M)"><svg class="ic"><use href="#i-pin"/></svg></button>
+        </div>
+        <div id="hint" class="floating"></div>
+        <div id="tip" class="floating"></div>
+        <div id="loader" class="floating"><div class="spin"></div><div class="lt"><b>Завантаження даних OSM</b><span id="loaderText">Overpass API</span></div><button id="btnCancelLoad">Скасувати</button></div>
+      </div>
+    </section>
+
+    <!-- правий інспектор: результат -->
+    <aside id="insp" class="side">
+      <div class="insp-h">Результат</div>
+      <div class="scroll pad" id="inspBody"></div>
+    </aside>
+  </div>
+
+  <footer id="bar">
+    <span id="status">Готово</span>
+    <span class="pill" id="busy"><span class="spin sm"></span><span id="busyText">Компіляція</span></span>
+    <span class="mono" id="cursorPos"></span>
+    <span class="pill" id="scaleBadge">—</span>
+  </footer>
+</div>
+
+<!-- сторінка-файл (file://) не запускає модулі: підказуємо, як відкрити правильно -->
+<div id="needServer" hidden>
+  <div class="ns-card">
+    <b>Відкрийте Fruvia World Builder через локальний сервер</b>
+    <p>Браузер не запускає модулі зі сторінки, відкритої як файл. У папці проєкту виконайте:</p>
+    <pre>python3 -m http.server 8000</pre>
+    <p>і відкрийте <code>http://localhost:8000</code>. Або скористайтеся онлайн-версією на GitHub Pages.</p>
+  </div>
+</div>
+<script>if (location.protocol === 'file:') document.getElementById('needServer').hidden = false;</script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

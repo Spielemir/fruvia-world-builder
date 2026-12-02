@@ -1,0 +1,91 @@
+// Налаштування генерації, пресети, інформація про масштаб.
+import { CATS, STUDS_PER_M } from '../core/config.js';
+import { autoScale, makeLayout, zonesToMetres } from '../core/layout.js';
+import { scheduleCompile } from './data.js';
+import { $, LAYERS } from './dom.js';
+import { record } from './history.js';
+import { openSec } from './panels.js';
+import { project, save } from './project.js';
+import { renderLists } from './zones.js';
+
+$('legend').innerHTML = Object.entries(CATS).map(([k, c]) =>
+  `<tr><td><span class="sw" style="background:rgb(${c.rgb})"></span>${c.name}</td><td class="n" id="n_${k}">–</td>` +
+  `<td class="c"><input type="checkbox" id="c_${k}" checked title="Генерувати цей тип"></td></tr>`).join('');
+
+export const RAIL_CHECKS = ['r_light', 'r_tram', 'r_disused', 'r_smooth', 'r_rails', 'r_platforms', 'r_stations', 'r_crossings'];
+export function readOpts() {
+  const v = id => $(id).value, chk = id => $(id).checked;
+  const num = (id, d, min) => { const x = parseFloat($(id).value); return Math.max(min, isFinite(x) ? x : d); };
+  const layers = {}, cats = {}, rail = { service: v('r_service'), bedW: num('r_bedW', 10, 6), gauge: num('r_gauge', 5, 2) };
+  for (const k of LAYERS) layers[k] = chk('L_' + k);
+  for (const c in CATS) cats[c] = chk('c_' + c);
+  for (const id of RAIL_CHECKS) rail[id.slice(2)] = chk(id);
+  rail.gauge = Math.min(rail.gauge, rail.bedW - 1);
+  return {
+    preset: v('preset'), scale: v('scale') === 'auto' ? 'auto' : +v('scale'), maxSize: num('maxSize', 6000, 1000), gap: num('gap', 150, 20),
+    layers, cats, rail, sidewalks: v('sidewalks'), paths: v('paths'), service: v('service'), garages: v('garages'), ground: v('ground'),
+    floorH: num('floorH', 12, 8), laneW: num('laneW', 10, 6), sideW: num('sideW', 6, 2), minSide: num('minSide', 14, 8),
+  };
+}
+export function applyOpts(o) {
+  const set = (id, val) => { if (val !== undefined && $(id)) $(id).value = val; };
+  set('preset', o.preset || 'custom'); set('scale', String(o.scale)); set('maxSize', o.maxSize); set('gap', o.gap);
+  for (const k of ['sidewalks', 'paths', 'service', 'garages', 'ground', 'floorH', 'laneW', 'sideW', 'minSide']) set(k, o[k]);
+  if (o.layers) for (const k of LAYERS) if (k in o.layers) $('L_' + k).checked = o.layers[k];
+  for (const c in CATS) $('c_' + c).checked = !(o.cats && o.cats[c] === false);
+  if (o.rail) {
+    set('r_service', o.rail.service); set('r_bedW', o.rail.bedW); set('r_gauge', o.rail.gauge);
+    for (const id of RAIL_CHECKS) if (id.slice(2) in o.rail) $(id).checked = o.rail[id.slice(2)];
+  }
+}
+
+// пресети: готові набори налаштувань
+export const PRESETS = {
+  city: { L_buildings: 1, L_roads: 1, L_rails: 1, L_water: 1, L_cover: 1, L_spawn: 1, sidewalks: 'auto', paths: 'auto', service: 'auto', garages: 'auto',
+          r_service: 'auto', r_light: 1, r_tram: 1, r_disused: 0, r_smooth: 1, r_rails: 1, r_platforms: 1, r_stations: 1, r_crossings: 1 },
+  rail: { L_buildings: 1, L_roads: 1, L_rails: 1, L_water: 1, L_cover: 1, L_spawn: 1, sidewalks: 'auto', paths: 'no', service: 'no', garages: 'no',
+          r_service: 'yes', r_light: 1, r_tram: 0, r_disused: 0, r_smooth: 1, r_rails: 1, r_platforms: 1, r_stations: 1, r_crossings: 1 },
+  net:  { L_buildings: 0, L_roads: 1, L_rails: 1, L_water: 1, L_cover: 0, L_spawn: 0, sidewalks: 'no', paths: 'no', service: 'auto', garages: 'no',
+          r_service: 'auto', r_light: 1, r_tram: 1, r_disused: 0, r_smooth: 1, r_rails: 0, r_platforms: 1, r_stations: 1, r_crossings: 1 },
+};
+$('preset').onchange = () => {
+  const P = PRESETS[$('preset').value];
+  if (!P) return;
+  for (const id in P) { const el = $(id); if (el.type === 'checkbox') el.checked = !!P[id]; else el.value = P[id]; }
+  for (const c in CATS) $('c_' + c).checked = true;
+  if ($('preset').value === 'rail') openSec('rail', true);
+  settingsChanged();
+};
+
+export function updateScaleInfo() {
+  const o = readOpts();
+  $('maxSizeRow').style.display = o.scale === 'auto' ? '' : 'none';
+  if (!project.zones.length) { $('scaleInfo').textContent = 'Додайте зону, щоб розрахувати габарити мапи.'; $('scaleBadge').textContent = '—'; return; }
+  const all = project.zones.flatMap(z => z.pts);
+  const lat0 = all.reduce((t, p) => t + p[0], 0) / all.length, lon0 = all.reduce((t, p) => t + p[1], 0) / all.length;
+  const zones = zonesToMetres(project, lat0, lon0);
+  const N = o.scale === 'auto' ? autoScale(zones, o) : o.scale;
+  const lay = makeLayout(zones, STUDS_PER_M / N, o.gap);
+  const secs = Math.max(lay.sizeX, lay.sizeZ) / (16.67 * STUDS_PER_M);
+  $('scaleBadge').textContent = '1:' + N;
+  $('scaleInfo').innerHTML = `1 км = ${Math.round(1000 * STUDS_PER_M / N)} studs · габарит <code>${Math.round(lay.sizeX)}×${Math.round(lay.sizeZ)}</code> · ` +
+    `проїзд на 60 км/год ≈ ${Math.round(secs)} с` + (N >= 3 ? '<br><span class="warn">Сильне стиснення: дрібні будівлі й провулки фільтруються.</span>' : '');
+}
+
+export function settingsChanged() {
+  updateScaleInfo();
+  scheduleCompile();
+}
+$('left').addEventListener('input', e => {
+  if (/^(q|preset)$/.test(e.target.id) || e.target.closest('#zoneList,#pinList')) return;
+  $('preset').value = 'custom';
+  settingsChanged();
+});
+
+export function changed(geom) { record(); afterChange(geom); }
+export function afterChange(geom) {   // щось змінилось у зонах чи шпильках
+  save();
+  renderLists();
+  updateScaleInfo();
+  if (geom) scheduleCompile();
+}
